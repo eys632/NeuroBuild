@@ -1,5 +1,14 @@
 # NeuroBuild_v2 실행 상태
 
+## 2026-09-29 02:20~02:22 KST — 사용자 브라우저 세션 준비
+
+- 최신 요청은 기능/Phase 확장 없이 기존 서버의 직접 사용 준비다. project/branch는 아래와 동일하며 시작 HEAD `a2497b39ae773a1f501b8775ab8a0edcf199483a`, worktree clean을 확인했다. 코드·runtime·dependency 변경 없이 사용자 운영 안내와 이 기록만 갱신한다.
+- 현재 서비스를 실제 조회했다. PostgreSQL private socket 정상, API/Web8000·model8003 health200, JS/CSS200, 실제 로그인200, 운영 API의 db/model/api ready·worker running. 공식 `start model worker api`는 모두 already running으로 같은 서비스를 재사용했다. GPU1 free17027MiB/total32607MiB/util0% 관측, 모델 자식 mask1/owned listeners loopback 확인. GPU0 조회·사용 없음.
+- 기존 synthetic `var/demo/renovation.ifc`를 **사용자용8000 서비스**에 업로드하고 실제 LLM 요청1건(대상 review까지1.984초), 별도 대상 확인/승인, V1·두 Viewer·IFC download를 새로 확인했다. Import/Analyze/Create/Apply/Viewer 포함6Job succeeded, 원본 byte·비대상 보존과 world+X1m 확인. 과거468/12개 전체 suite를 재실행하지 않았다.
+- 사용자가 로그인하면 `사용 준비 확인 20260928T172133Z-792f958a` project에서 준비한 결과를 볼 수 있다. 그 project의 **V0 IFC 다운로드**로 PC 샘플을 받은 뒤 새 project에서 직접 처음부터 시험하면 된다. 서버 credential은 기존 `var/private/operator-login.txt`(0600)에 있고 값은 출력하지 않았다.
+- Local 새 증거 `var/user-session-check/20260928T172133Z-792f958a/report.json`, `user-session.png`; 실제 사용자 PC의 포워딩·접속은 사용자가 수행해야 하며 대신 완료했다고 주장하지 않는다. API/Worker/model/DB를 유지했고 재시작/새 모델/새 임시 서비스는 만들지 않았다. 모델 guard는 시작 후 최대12시간 제한이 있으므로 장시간 뒤 상태 확인이 필요하다.
+- [검증·갱신한 사용자 운영 안내](internal_mvp_runbook.md): 시작/상태/포워딩/로그인/샘플/성공 조건/종료/재부팅/장애 대응. 현재 준비 작업의 필수 blocker 없음. 변경 문서만 secret 검토·일반 commit/push 후 원격 hash를 확인하고 전달한다.
+
 ## 2026-09-29 — 내부 브라우저 기술 MVP 검증 완료
 
 - 실제 project `/home/eys632/NeuroBuild/NeuroBuild_v2`, Git root 부모, branch `v2`. 최종 구현·검증 checkpoint **`44baba2a483ed9b1c340c529ee5ab432fcb5b202`**, `git push origin v2` 성공과 `git ls-remote --heads origin v2` hash 일치 확인. 해당 시점 worktree clean. 이 이후 commit은 이 완료 기록만 보완하며 실행 코드/검증 결과는 동일하다.

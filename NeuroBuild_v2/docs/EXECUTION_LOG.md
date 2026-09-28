@@ -1,5 +1,16 @@
 # NeuroBuild_v2 실행 기록
 
+## 2026-09-29 02:20~02:22 KST — 기존 사용자용 서비스 실시간 준비 확인
+
+- 첨부 요청에 따라 기능 확장/새 Phase/대규모 테스트 없이 현재 서비스를 점검했다. Git root `/home/eys632/NeuroBuild`, project `NeuroBuild_v2`, clean v2/a2497b39ae773a1f501b8775ab8a0edcf199483a. 현재 전역 AGENTS 부재, project 지침/상태/실행 script를 대조했다.
+- `internal.py status`와 `postgres.py status`: 기존 model/worker/api/privatePG 살아 있음. `internal.py start model worker api`: 세 서비스 모두 already running, 중복 생성 없음. `postgres.py start` 재사용, `demo_fixture.py` 두 기존 IFC 보존 응답.
+- `curl --noproxy '*' --fail --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}\n'`로8000 `/`와8003 `/health` 각각200. httpx trust_env=False로 JS/CSS200, 실제 private file 기반 로그인200, 운영 API ready/api/db/model와 running/worker를 확인했다. password/session은 메모리에서만 사용하고 출력하지 않았다. private 두 파일0600, frontend dist와 demo두파일 존재 확인.
+- `/v1/models`가 실제 loaded Qwen3-4B pinned cdbee75f… path/alias neurobuild-local/context4096을 반환했다. 설치 metadata Python3.12.14/vLLM0.29.0+cu129/Torch2.13.0+cu129 확인. 허용 GPU1만 조회 total32607MiB/free17027MiB/util0%; guard의 owned child PID170030 환경에서 CUDA_VISIBLE_DEVICES=1만 선택해 확인했고127.0.0.1 listeners를 대조했다. 다른 환경변수·타인 프로세스·GPU0은 조사하지 않았다.
+- 실제 사용자용8000/기존 DB schema/기존 Worker를 대상으로 synthetic smoke1건 실행. 기존 Acceptance의 개별 UI/helper를 재사용했으며 suite/run/fixture service management는 호출하지 않았다. Chromium software WebGL, 실제 private 로그인 → 기존 demo IFC upload → 실제4B 요청1건 → Target → 별도 Approval → 자동 Apply/Viewer → V0/V1 download까지 PASS. Analyze 요청부터 대상 review까지1.984s, Import/Analyze/Create/Apply/Viewer 총6Job succeeded. 원본 byte/비대상/rotation 보존과 target world+X1m 검증. Screenshot도 시각 확인했다.
+- 남긴 synthetic project `9423d8d0-a0e8-4c88-aa1e-14ac7932110b` / `사용 준비 확인 20260928T172133Z-792f958a`, V0 eba75a98-bf38-434c-81cd-30b83a8f3b1e, V1 dd32e88c-fd95-42af-8238-c6f7081049a3. 사용자가 V0를 브라우저로 내려받고 새 project에서 직접 시험할 수 있다. 과거 사용자 데이터 수정/삭제 없음.
+- 증거는 ignored `var/user-session-check/20260928T172133Z-792f958a/report.json`과 `user-session.png`. 실제 PC의 SSH forwarding/browser 조작을 대신 수행했다고 주장하지 않는다. 테스트 브라우저만 닫고 사용자용 서버4개는 유지했다. 새 code/package/runtime/GPU/model 변경은 없으며 전체468/12suite 반복 없음.
+- 기존 사용자 안내 `docs/internal_mvp_runbook.md`에 실제 시작/상태/curl/GPU1 확인/포워딩·로그인/PC샘플다운로드/단계별 성공 조건/종료/재부팅/장애 대응을 보완했다. 일상 사용에서 재설치/전체 평가를 요구하지 않는다. 종료 명령은 동일 코드의 이전 실측 경로이며 이번에는 직접 사용을 위해 서비스를 내리지 않았다. 문서만 검토·secret 검사·commit/push한다.
+
 ## 2026-09-29 — 최종 구현 checkpoint 원격 확인
 
 - 전체 index2042개 secret 검사: findings0/errors0/missing0. `git diff --cached --check` PASS. 명시 stage28개는 source/test/config/lock 안내/문서/synthetic 요약만 포함했고 환경·weight·DB·IFC·secret·스크린샷·raw log는 제외했다.
