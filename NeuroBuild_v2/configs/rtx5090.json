@@ -1,5 +1,11 @@
 {
   "profile": "rtx5090",
+  "network": {
+    "public_base_url": "http://localhost:8000",
+    "frontend_base_url": "http://localhost:8000",
+    "api_base_url": "http://localhost:8000",
+    "model_server_url": "http://127.0.0.1:8003"
+  },
   "gpu": {
     "name": "NVIDIA GeForce RTX 5090",
     "physical_index": 1,
@@ -13,8 +19,14 @@
     "status": "PREDICTED_UNVERIFIED",
     "parameter_status": "PREDICTED_UNVERIFIED",
     "structured_output_protocol": "structured_outputs",
-    "runtime_candidate": "vllm0.29.0-cu129-or-cu130-RESOLVER_UNVERIFIED",
+    "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+    "model_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+    "dtype": "bfloat16",
+    "quantization": null,
+    "gpu_memory_utilization": 0.45,
+    "estimated_peak_mib": 16000,
+    "runtime_candidate": "vllm0.29.0-cu129-INSTALLED_GPU_NOT_YET_VERIFIED",
     "required_structured_backend": "xgrammar",
-    "linear_backend_candidate": "marlin"
+    "linear_backend_candidate": "BF16"
   }
 }

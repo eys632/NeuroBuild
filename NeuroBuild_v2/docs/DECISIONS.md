@@ -1,5 +1,13 @@
 # NeuroBuild_v2 결정 기록
 
+## D051 — 2026-09-28 사용자 범위와 현재 checkout의 durable 연결
+
+최신 사용자는 Qwen3-4B-Instruct-2507을 유지하며 내부 브라우저 MVP까지 진행하도록 명시했다. 이번 범위에서는 D010/D024 이후의 후보 탐색·품질 gate 대기를 개발 선행조건으로 사용하지 않는다. 과거 모델 FAIL, auto-gold와 사람 미검수 상태는 그대로 유지하며 품질 PASS로 재분류하지 않는다. 실제 checkout에는 이전 대화의 Phase7 코드가 없으므로 기존 Phase4 서비스에 repository buffer와 publication hook만 추가해 durable 경계를 복원한다.
+
+Queue는 PostgreSQL 한 session advisory lock과 동일 연결로 claim/publication한다. Worker 재연결·불확실한 Apply 자동 재실행은 없다. Native hard timeout/RUNNING 취소는 미지원이며 deadline은 결과 공개를 차단한다. Target/Proposal 응답과 다음 job 등록은 각각 같은 transaction이다. 업로드/표시 변환에도 긴 HTTP 작업을 피하기 위해 IMPORT_IFC/BUILD_VIEWER job을 추가한다. IFC 정본과 viewer 파생물은 별도다.
+
+Migration001은 변경하지 않는다. 현재 checkout의 기존 migration ledger에는 checksum 열이 없었다. 첫 checksum 기록임을 명시하고 이후 불일치는 거절한다. 기존 기록된 checksum을 덮어쓰지 않는다. 별도 agent framework/Redis/distributed lease는 추가하지 않는다. API는 계획의 FastAPI, 화면은 React/TypeScript와 서버 GLB 경로를 따른다.
+
 갱신: 2026-09-19 KST. 사용자 지침과 공유 가능한 기술적 근거만 기록한다. chain-of-thought, secret, private key는 저장하지 않는다. 아래는 현재 선택이며 구현 완료 선언이 아니다.
 
 | ID / 주제 | 결정과 이유 | 검토한 대안 / 선택하지 않은 이유 | 재검토 조건 |

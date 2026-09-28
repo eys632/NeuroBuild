@@ -1,7 +1,7 @@
 """Synchronous renovation slice with separate target and proposal decisions.
 
-Review authority is held in this process only. Phase 7 will persist human review
-and enqueue jobs; revision/artifact/execution intent persistence is already durable.
+The default registry supports synchronous callers. Durable callers supply a
+repository buffer and publish its validated transitions in their unit of work.
 """
 
 from contextlib import contextmanager
@@ -74,8 +74,9 @@ def _requirement_copy(requirement):
 class RenovationService:
     """Owns review records; callers pass identifiers and explicit decisions only."""
 
-    def __init__(self, store: PostgresStore, engine: IfcEngine) -> None:
+    def __init__(self, store: PostgresStore, engine: IfcEngine, *, repository=None) -> None:
         self.store, self.engine = store, engine
+        self.repository = repository
         self._registry_lock = RLock()
         self._workflows: dict[UUID, Workflow] = {}
         self._locks: dict[UUID, RLock] = {}
@@ -83,6 +84,10 @@ class RenovationService:
     @contextmanager
     def _locked(self, workflow_id):
         _ids(workflow_id)
+        if self.repository is not None:
+            with self.repository.locked(workflow_id) as workflow:
+                yield workflow
+            return
         with self._registry_lock:
             lock = self._locks.get(workflow_id)
         _require(lock is not None, "WORKFLOW_NOT_FOUND", "Workflow does not exist in this service instance")
@@ -91,6 +96,9 @@ class RenovationService:
 
     def _save(self, workflow, **changes):
         result = replace(workflow, **deepcopy(changes))
+        if self.repository is not None:
+            self.repository.save(result)
+            return result
         with self._registry_lock:
             self._workflows[workflow.workflow_id] = result
         return result
@@ -137,6 +145,9 @@ class RenovationService:
         else:
             status = WorkflowStatus.UNSUPPORTED
         workflow = Workflow(uuid4(), requirement, status, inventory)
+        if self.repository is not None:
+            self.repository.add(workflow)
+            return deepcopy(workflow)
         with self._registry_lock:
             self._workflows[workflow.workflow_id] = workflow
             self._locks[workflow.workflow_id] = RLock()

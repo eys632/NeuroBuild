@@ -1,5 +1,7 @@
 # NeuroBuild_v2 장기 실행 계획
 
+2026-09-28 재개 지침: 최신 사용자 요청의 내부 기술 MVP 범위·기본 인증·loopback 접근·지속 Worker·GLB Viewer·실제 브라우저 검증을 적용한다. 모델 후보 탐색과 과거 전체 평가 반복은 이번 범위가 아니다. Phase7 완료 보고와 현재 checkout의 차이는 STATUS에 기록했으며, 현재 Domain/IFC/Persistence를 보존하면서 누락된 durable 실행 경계부터 검증한다. Phase8–11은 각 구현 검증 후 계속 진행하고, 실제 blocker 또는 최종 내부 MVP 검증 완료 시에만 멈춘다. 기존 제품 안전 조건과 과거 품질 결과는 낮추거나 재분류하지 않는다.
+
 갱신: 2026-09-19 KST. 목표는 **동일한 Application Code를 사용하는 A100/RTX 5090 Internal Technical MVP**다. 현재 진행 상태는 [STATUS.md](STATUS.md), 결정은 [DECISIONS.md](DECISIONS.md), 실행 근거는 [EXECUTION_LOG.md](EXECUTION_LOG.md)에 기록한다.
 
 ## 실행 권한과 종료 범위

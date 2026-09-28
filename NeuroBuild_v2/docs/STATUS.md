@@ -1,5 +1,32 @@
 # NeuroBuild_v2 실행 상태
 
+## 2026-09-28 구현 checkpoint — 브라우저 Live 검증 진행 중
+
+- 공통 서비스 재사용: durable Review/Queue migration002, 별도 Target/Proposal 응답 transaction, singleton worker, 같은 session의 Revision/Job publication, deadline fencing, queued 취소와 제한 retry 구현.
+- FastAPI/단일 운영자 session·CSRF·Host/Origin 보호, 업로드 job/Revision 다운로드/Review/Approval API 구현. React/TypeScript 화면과 IFC→GLB/GlobalId 매핑 구현 및 build 성공. 브라우저 E2E와 실제 4B 전체 흐름은 아직 미완료다.
+- 검증: 기존 baseline444개 중443 PASS/모델 환경 probe1 skip. 환경 설치 중 Torch 미설치로 그 probe1 FAIL을 기록한 뒤 설치 완료. 최신 CPU/실제 PostgreSQL 회귀 **463/463 PASS, skip0** (`var/pre-browser-regression.log`), GLB3개/Artifact20개/guard27개 추가 표적 검사 PASS. 테스트 모델 double을 실제 LLM 검증으로 부르지 않는다.
+- 환경: 기존 backend Conda/pip lock 재현. RTX model Python3.12.14, vLLM0.29.0+cu129/Torch2.13.0+cu129 설치, 별도 hash lock 보존. 고정 Qwen3-4B manifest12개 checksum 검증. Node22.20.0/React19.3/Three0.186.1와 Playwright1.63/Chromium153 프로젝트 내부 설치.
+- 실제 서비스: private PostgreSQL 실행 중. `scripts/internal.py`의 소유 PID/start-ticks registry 아래 loopback API8000/Worker 실행 중. 모델 guard 첫 시작의 SQLite/ICU CXXABI 충돌은 child LD_LIBRARY_PATH로 해결했고 재기동 관찰 중. 현재값은 `.conda/bin/python -B scripts/internal.py status`와 `var/reports/rtx-model.json`에서 확인한다.
+- 다음: 모델 /v1/models와 실제 Requirement 응답 확인 → 격리 browser fixture에서 기본/회전/모호성/미지원/승인 분리/restart/실패·stale·duplicate 검증 → 운영 화면 및 실행 문서 정리 → 최종 regression/secret 검사/일반 commit·push.
+- 사용자 코드 변경은 시작 시 없었고 현재 dirty 파일은 이번 작업의 변경이다. 기존 revision/사용자 IFC 삭제 없음. 자동 orphan 정리 없음. A100 현장 실행 없음. 모델 품질의 사람 미검수·과거 실패 결과 유지.
+
+아래 재개 조사 항목은 작업 시작 시 관측이며 위 checkpoint가 현재 상태다.
+
+## 2026-09-28 RTX5090 자율 재개 — 실제 checkout 대조
+
+- 실행 범위: 최신 사용자 지시에 따라 내부 브라우저 MVP까지 구현/검증/문서화/일반 commit·push를 이어간다. Phase별 승인 대기는 없다. 제품의 Target Confirmation과 Proposal Approval은 계속 분리한다.
+- 실제 repository: `/home/eys632/NeuroBuild`, project: `NeuroBuild_v2/`, branch `v2`, 시작 HEAD/원격 `v2` 모두 `9aff1f07442032b2bb2ef85ff2a4329750b34117`. 시작 worktree clean. 사용자 미커밋 변경 없음.
+- **보고와 checkout 차이:** 이전 대화의 Phase7/443개 보고에 대응하는 `job_runtime.md`, `durable_vertical_slice.md`, Queue/Worker/Review migration이 현재 branch와 조회한 로컬 이력에 없다. 현재 `application/workflow.py`는 in-process review다. 이전 443개 통과를 현재 checkout의 결과로 승계하지 않는다.
+- `.conda`, `.conda-vllm`, `var`가 이 checkout에 없다. 기존 사용자 환경은 보존하고 repository의 재현 정의로 프로젝트 환경을 마련한다. 지정된 전역 `~/.codex/AGENTS.md`는 현재 경로에 없으며 프로젝트 지침과 세션 지침을 적용한다.
+- 모델 후보 비교를 재개하지 않는다. 사용자 지정 Qwen3-4B-Instruct-2507의 기존 pinned manifest를 사용하고 과거 품질 FAIL 및 사람 미검수 기록을 보존한다. 필수 실행 경계의 검증은 별도로 수행한다.
+- 현재 작업: Backend 환경 재현 → 현재 기존 테스트 기준 확인 → 기존 IFC/Workflow/ExecutionIntent를 재사용하여 누락된 durable 경계 구현 → API → UI/GLB Viewer → 최소 운영 정보 → 실제 브라우저/4B 통합.
+- 다음 명령: 프로젝트 `.conda`를 기존 Conda lock로 재현하고 pip lock 및 editable project를 설치한 뒤 기존 private PostgreSQL script로 격리 테스트 기반을 준비한다.
+- 서비스: 이 checkout의 runtime 디렉터리/환경 부재 확인. 기존 다른 위치의 DB/모델/API 프로세스는 소유권과 endpoint 확인 후에만 재사용/관리한다. 새 서비스는 아직 시작하지 않았다.
+- 보호/중단: GPU1만, loopback/private tunnel만, 원본·기존 데이터 자동 삭제 없음, 불확실한 Apply 자동 재실행 없음. sudo/공용 설정/외부 공개/유료 API/타인 프로세스 조작 금지. 실제 권한·검증·데이터 충돌 blocker만 사용자에게 보고한다.
+- A100: 이번 재개에서 접속·실행하지 않았음. 아래 A100 기록은 과거 기록이다.
+
+## 이전 checkpoint 기록 (현재 실행 결과 아님)
+
 갱신: **2026-09-21 KST — Qwen3.6 FAIL 보존, 공개 HTML 정리 push 완료, Ministral3 새 CPU 계약 검증 중**.
 Phase0~5 원격 checkpoint는 완료했다. **Phase5.x 미완료, 모델 미채택, Phase6 미시작**이다.
 

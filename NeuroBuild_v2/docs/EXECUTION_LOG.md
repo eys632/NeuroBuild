@@ -1,5 +1,26 @@
 # NeuroBuild_v2 실행 기록
 
+## 2026-09-28 — Durable/API/Viewer 구현 및 RTX runtime 복원
+
+- backend explicit Conda lock + hash pip lock + editable install 성공. `scripts/postgres.py init/start`로 이 checkout 소유 cluster를 생성했고 TCP 없이 private socket 사용. 초기 서비스/8000·8003·3000 조회에서 기존 project 서비스 없음.
+- baseline `CUDA_VISIBLE_DEVICES='' NEUROBUILD_TEST_DSN=<private socket DSN> .conda/bin/python -B -m unittest discover -s tests -q`: 444개,443 PASS/별도 model runtime 부재 probe1 skip.
+- migration002와 기존 Workflow repository buffer/Revision publication hook 연결. 단일 DB session advisory lock, 원자 claim, deadline 실패 rollback, 연결 상실 fencing, 영속 human responses/duplicate/stale/불변성 테스트 추가. 기존 migration001 내용은 보존했다.
+- API 통합4개, durable12개, GLB3개 추가. 중간 전체456개 실행은 model 환경 생성 직후 Torch 설치 전 probe1만 FAIL. 설치 후460/460 PASS, 이후 viewer/guard를 포함한463/463 PASS (`var/pre-browser-regression.log`,15.867s). Native GPU 미실행 상태의 regression이며 model quality는 증명하지 않는다.
+- 공식 vLLM0.29.0+cu129 wheel과 PyTorch cu129 index로 `.conda-vllm` 설치. Python3.12.14/Torch2.13.0+cu129/vLLM0.29 확인. pip report 중3개 누락 wheel hash는 pip download로 동일 artifact를 받아 산출; urllib 직접 요청403은 우회 인증 없이 pip의 정상 cached/download 경로로 해결. 195개 pinned public artifact lock 작성.
+- Qwen3-4B-Instruct-2507 revision cdbee75f17c01a7cc42f958dc650907174af0554의 기존 manifest12개 size/SHA256 일치. GPU0 접근/모델 후보 비교 없음.
+- Node22.20.0 공식 SHA256 확인 후 var/tools 설치, npm31개/감사 취약점0, TypeScript build 최초 CSS 선언 오류는 vite/client 타입 선언으로 해결. build 성공, 단일 Three bundle 크기 경고는 성능 최적화 backlog다.
+- `scripts/internal.py init/start model worker api`: private auth 파일 생성(값 미출력), API/Worker 기동. RTX guard GPU1 preflight5회 free32095MiB/util0%, safety margin6419MiB/예산25676MiB, 예상peak16000MiB. 첫 모델 시작은 시스템 libstdc++/Conda ICU ABI 충돌로 실패; model child 전용 LD_LIBRARY_PATH 설정 후 CUDA 숨긴 import 검증 PASS, fresh preflight로 재시작 중.
+- 현재 브라우저 acceptance와 GPU inference는 아직 PASS로 선언하지 않는다. 서비스 PID는 var/run/internal-services.json, 모델 상태는 var/reports/rtx-model.json, 원시 로그/인증/weight/DB는 Git ignored var 아래 유지한다.
+
+## 2026-09-28 — RTX5090 재개 및 checkout 차이 확인
+
+- 첨부 사용자 실행 지시를 읽고 Phase별 승인 대기 해제, 제품 내부 두 승인 유지, GPU1/loopback/원본 보존 경계를 확인했다.
+- 이전 `/home/eys632/NeuroBuild_v2`는 없음. 실제 project `/home/eys632/NeuroBuild/NeuroBuild_v2`, Git root 부모, clean `v2`와 원격 `9aff1f07442032b2bb2ef85ff2a4329750b34117` 일치. remote branch main/backup은 변경하지 않았다.
+- `git log --all`의 Phase7 문서/구현 경로 및 phase7/durable/vertical-slice 제목 조회 결과 없음. 현재 Workflow의 메모리 review와 `001_initial.sql`만 확인. 443개 과거 보고를 현재 테스트로 기재하지 않는다.
+- 프로젝트 Backend/model 환경과 var 미존재. 시스템 Python3.10.12, 기존 사용자 Anaconda25.11.1은 조회만 했다. 프로젝트 root 디스크 여유352GiB 확인. Backend dependency는 기존 lock에서 재현할 계획이며 base/시스템 설치는 하지 않는다.
+- 허용 GPU1만 조회: RTX5090 UUID GPU-04ad4b8d-cccd-4815-f53f-fadd5b33ad1b, total32607MiB/free32095MiB/util0%. 아직 모델 미기동이며 실제 시작 직전에 다시 점검한다. GPU0 미조회.
+- 기존 모델 후보 비교/평가를 반복하지 않는다. 4B pinned manifest와 기존 업무 검증 코드를 유지하며 필요한 실행 기반을 보완한다. 상세 진행은 STATUS 상단을 따른다.
+
 Timezone: Asia/Seoul (UTC+09:00). command/관측 결과/수정/실패를 기록하며 chain-of-thought와 인증 비밀은 저장하지 않는다. 분 단위 시각을 관측하지 않은 작업은 임의로 만들지 않는다.
 
 ## 2026-09-19 — 기존 Phase 0 검증과 Git author blocker

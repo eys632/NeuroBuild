@@ -142,8 +142,9 @@ def run_lifecycle(config, runtime, *, root=ROOT, environ=None, query=None, popen
     lock_fd = None
     started = monotonic()
     try:
-        require(config.profile == "a100", "RUNTIME_PROFILE_NOT_VALIDATED",
+        require(config.profile in getattr(runtime, "allowed_profiles", ("a100",)), "RUNTIME_PROFILE_NOT_VALIDATED",
                 "The current cu118 runtime is validated for the A100 launch path only; RTX5090 requires its own runtime validation")
+        physical_index = {"a100": 3, "rtx5090": 1}[config.profile]
         model = local_path(config.model_path, root)
         log_path = runtime_output_path(config.log_file, root, "logs")
         candidate_report = runtime_output_path(config.report_file, root, "reports")
@@ -157,8 +158,8 @@ def run_lifecycle(config, runtime, *, root=ROOT, environ=None, query=None, popen
         child_env = runtime.environment(config, root, environ)
         report.update(log_file=str(log_path), model_path=str(model),
                       served_model_name=config.served_model_name,
-                      max_model_len=config.max_model_len, physical_gpu_index=3,
-                      required_cuda_visible_devices="3", peak_allowance_mib=config.peak_allowance_mib,
+                      max_model_len=config.max_model_len, physical_gpu_index=physical_index,
+                      required_cuda_visible_devices=str(physical_index), peak_allowance_mib=config.peak_allowance_mib,
                       **runtime.fields(config))
         preflight = run_preflight(Policy(config.profile, config.estimated_peak_mib),
                                   environ=environ, query=query, sleep=sleep)
@@ -195,7 +196,7 @@ def run_lifecycle(config, runtime, *, root=ROOT, environ=None, query=None, popen
                 if report["elapsed_seconds"] >= config.max_seconds:
                     report["reason"] = "TIME_LIMIT"
                     break
-                reading = parse_reading(query(3))
+                reading = parse_reading(query(physical_index))
                 require(reading.total_mib == total, "GPU_TOTAL_CHANGED", "GPU total changed during execution")
                 report["watchdog_sample_count"] += 1
                 report["minimum_observed_free_mib"] = min(report["minimum_observed_free_mib"], reading.free_mib)
@@ -232,4 +233,3 @@ def run_lifecycle(config, runtime, *, root=ROOT, environ=None, query=None, popen
         if lock_fd is not None:
             os.close(lock_fd)  # Keep the regular lock file; never unlink a held-lock identity.
     return report
-
