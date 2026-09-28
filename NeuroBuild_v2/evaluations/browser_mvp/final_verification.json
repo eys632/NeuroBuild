@@ -3,6 +3,7 @@
   "classification": "AUTO-GENERATED / NOT HUMAN VERIFIED",
   "scope": "RTX5090 internal technical MVP; A100 NOT_RUN; not Product MVP/Pilot",
   "base_commit": "057f6af7b5bbc67a8eb94eaab522d1e99292f69f",
+  "verified_code_commit": "44baba2a483ed9b1c340c529ee5ab432fcb5b202",
   "code_state": "base_commit plus final reviewed working changes; exact file hashes below",
   "regression": {
     "status": "PASS",

@@ -2,13 +2,13 @@
 
 ## 2026-09-29 — 내부 브라우저 기술 MVP 검증 완료
 
-- 실제 project `/home/eys632/NeuroBuild/NeuroBuild_v2`, Git root 부모, branch `v2`. 기존 durable/API/Viewer checkpoint `057f6af7b5bbc67a8eb94eaab522d1e99292f69f`은 origin/v2 push와 hash 일치 확인. 아래 최종 안정화 변경의 commit/push 확인을 마지막으로 수행한다.
+- 실제 project `/home/eys632/NeuroBuild/NeuroBuild_v2`, Git root 부모, branch `v2`. 최종 구현·검증 checkpoint **`44baba2a483ed9b1c340c529ee5ab432fcb5b202`**, `git push origin v2` 성공과 `git ls-remote --heads origin v2` hash 일치 확인. 해당 시점 worktree clean. 이 이후 commit은 이 완료 기록만 보완하며 실행 코드/검증 결과는 동일하다.
 - Phase7 누락분을 기존 서비스에 연결했고 Phase8 API, Phase9 화면/실제 IFC→GLB Viewer, Phase10 운영/사용자 서비스, Phase11 실제 browser 흐름을 완료했다. 대상 확인과 변경안 승인은 별도다. [최종 보고](FINAL_INTERNAL_MVP_REPORT.md), [실행 안내](internal_mvp_runbook.md).
 - 최종 코드 검증: **468/468 unit/integration PASS, skip0**(17.560s), TypeScript/Vite build PASS, 실제4B/DB/Worker/IFC/Chromium browser **12/12 PASS**. Local `var/final-regression-v2.log`, `var/browser-final.log`; browser run `92daccdcb3cd4c11affcb51df133ae0b`. [파일별 code/artifact hash 증거](../evaluations/browser_mvp/final_verification.json).
 - 실제 서비스 상태를 인증된 운영 API에서 확인: API ready, DB ready, Worker running, model ready. API127.0.0.1:8000, model127.0.0.1:8003, PostgreSQL private socket55432. 모든 acceptance fixture 서비스 종료 확인. 사용자 서비스만 남긴다. 상태는 `.conda/bin/python -B scripts/internal.py status`, 종료는 runbook을 따른다. 서비스 PID는 registry로 관리하며 문서의 오래된 PID로 종료하지 않는다.
 - 환경: backend 기존 lock 재현, model Python3.12.14/vLLM0.29.0+cu129/Torch2.13.0+cu129, pinned Qwen3-4B manifest12개 일치. Node22.20.0/React19.3/Three0.186.1, Playwright1.63/Chromium153. Backend/model 각각 pip check PASS. GPU1만 사용, GPU0 미조회·미사용. A100 이번 실행 **NOT_RUN**.
 - 이미 해결한 실패: model ABI/FlashInfer startup, Conda pidfd wrapper 부재, viewer test 준비 전 클릭, bounded log 통합의 GPU mask 누락. 최초 client50초 timeout은 원인 미확정이며 실패로 보존; 이후 실제 browser 전체 및 재시작 후 READY2.322초 관측. 미해결 필수 blocker 없음. Three bundle 크기와 TestClient deprecation은 후속 최적화/유지보수다.
-- 재실행 불필요: 변경 없는468회귀·12browser 통합·완료한 과거 모델 대규모 평가. 다음은 final index secret/diff/증거 검토 → 일반 commit/push/원격 확인 → 사용자 최종 검토 전달 후 자율 작업 종료다. Product MVP·Pilot·모델 품질 사람 검수는 완료하지 않았다. native hard timeout/RUNNING 취소와 A100 현장 검증은 남은 범위다.
+- 최종 전체 index2042개 secret 검사 findings0/errors0, diff check PASS,89개 code/9개 evidence hash 일치, 변경 Markdown 상대링크 정상. 변경 없는468회귀·12browser 통합·완료한 과거 모델 대규모 평가를 다시 실행할 필요 없다. 다음은 사용자가 runbook의 로그인→sample upload→두 단계 확인/승인→V0/V1 Viewer/download를 검토하는 것이다. 이번 자율 범위의 구현은 종료한다. Product MVP·Pilot·모델 품질 사람 검수는 완료하지 않았다. native hard timeout/RUNNING 취소와 A100 현장 검증은 남은 범위다.
 - 시작 시 사용자 미커밋 변경 없음. 기존 사용자 코드·IFC·Revision·DB·로그 보존, orphan 자동 정리 없음, 다른 사용자 프로세스·전역 환경·main 미변경. 불확실한 Apply 자동 replay 없음. 공개 배포/새 모델 탐색/RAG/미지원 BIM operation 확장은 자동 진행하지 않는다.
 
 아래 재개 조사 항목은 작업 시작 시 관측이며 위 checkpoint가 현재 상태다.

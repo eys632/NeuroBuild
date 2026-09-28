@@ -62,7 +62,7 @@ Project 생성/선택 → IFC upload → V0 → 한국어 자연어 → 실제 l
 
 ## 7. Git checkpoint
 
-공통 branch `v2`, 기존 구현 checkpoint `057f6af7b5bbc67a8eb94eaab522d1e99292f69f` normal push와 origin/v2 hash 일치를 확인했다. 최종 안정화 코드는 위 evidence의 source hashes로 식별하며 마지막 commit/push/전체 index secret 검사 결과는 STATUS/EXECUTION_LOG의 최종 checkpoint에 기록한다. `main`, force push, reset/clean, history rewrite, 사용자 변경 삭제는 수행하지 않았다. 환경·weights·DB·secret·사용자 IFC는 commit 범위 밖이다.
+공통 branch `v2`, 최종 구현·검증 checkpoint **`44baba2a483ed9b1c340c529ee5ab432fcb5b202`**의 normal push와 origin/v2 hash 일치를 확인했다. 이후 완료 기록 commit은 실행 코드를 바꾸지 않는다. 전체 index2042개 secret scanner findings0/errors0, diff check PASS,89개 source/9개 evidence hash 일치다. 최신 전달 HEAD는 `git log -1`과 최종 채팅 보고로 확인한다. `main`, force push, reset/clean, history rewrite, 사용자 변경 삭제는 수행하지 않았다. 환경·weights·DB·secret·사용자 IFC는 commit 범위 밖이다.
 
 ## 8. 사용자 확인 절차
 
