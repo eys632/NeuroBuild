@@ -5,12 +5,20 @@ import json
 import os
 from pathlib import Path
 import signal
+import socket
 import subprocess
 import threading
 
-from model_guard import require, run_lifecycle
-from model_server import LaunchConfig, PARENT_DEATH_BOOTSTRAP, _VllmRuntime, child_environment
-from verify_model_listeners import verify_listeners
+try:
+    from .bounded_log import BoundedLogPipe
+    from .model_guard import require, run_lifecycle
+    from .model_server import LaunchConfig, PARENT_DEATH_BOOTSTRAP, _VllmRuntime, child_environment
+    from .verify_model_listeners import verify_listeners
+except ImportError:
+    from bounded_log import BoundedLogPipe
+    from model_guard import require, run_lifecycle
+    from model_server import LaunchConfig, PARENT_DEATH_BOOTSTRAP, _VllmRuntime, child_environment
+    from verify_model_listeners import verify_listeners
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOTSTRAP = PARENT_DEATH_BOOTSTRAP + """
@@ -28,14 +36,36 @@ runpy.run_module('vllm.entrypoints.openai.api_server',run_name='__main__')
 class RtxRuntime(_VllmRuntime):
     allowed_profiles = ("rtx5090",)
 
+    def output_options(self, log):
+        self.log_pipe = BoundedLogPipe(log)
+        return {"stdout": self.log_pipe, "stderr": subprocess.STDOUT}
+
+    def after_spawn(self, child):
+        self.log_pipe.close_writer()
+
+    def cleanup(self, report, safe_to_release):
+        super().cleanup(report, safe_to_release)
+        if hasattr(self, "log_pipe"):
+            self.log_pipe.finish()
+
     def initial_fields(self, config):
         return {"runtime": "vllm0.29.0-cu129", "model_quality": "NOT_HUMAN_VERIFIED"}
 
+    def validate(self, config, root, model):
+        super().validate(config, root, model)
+        with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                probe.bind(("127.0.0.1", config.port))
+            except OSError:
+                require(False, "MODEL_ENDPOINT_IN_USE", "Refusing a duplicate model launch on an occupied loopback endpoint")
+
     def environment(self, config, root, environ):
         child = child_environment(config, root, environ)
-        child.update(CUDA_VISIBLE_DEVICES="1", VLLM_USE_V1="1", VLLM_WORKER_MULTIPROC_METHOD="spawn",
-                     VLLM_ENABLE_V1_MULTIPROCESSING="1", VLLM_ATTENTION_BACKEND="FLASH_ATTN",
-                     VLLM_FLASH_ATTN_VERSION="2", VLLM_LOGGING_LEVEL="INFO",
+        for obsolete in ("VLLM_USE_V1", "VLLM_ATTENTION_BACKEND", "VLLM_FLASH_ATTN_VERSION"):
+            child.pop(obsolete, None)
+        child.update(CUDA_VISIBLE_DEVICES="1", VLLM_WORKER_MULTIPROC_METHOD="spawn",
+                     VLLM_ENABLE_V1_MULTIPROCESSING="1", VLLM_LOGGING_LEVEL="INFO",
                      VLLM_USE_FLASHINFER_SAMPLER="0")
         # Torch may load the system libstdc++ before Conda's SQLite/ICU.
         # Keep the newer ABI in this child environment, never change system libs.

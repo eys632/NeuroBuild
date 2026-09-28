@@ -2,6 +2,7 @@
 """User-owned internal services: init/start/status/stop; no system service changes."""
 
 import argparse
+import ctypes
 import fcntl
 import json
 import os
@@ -15,8 +16,14 @@ import time
 
 from psycopg.conninfo import make_conninfo
 
-import postgres
-from show_runtime_info import merge, read_config, validate_url
+try:
+    from . import postgres
+    from .bounded_log import redirect_service_log
+    from .show_runtime_info import merge, read_config, validate_url
+except ImportError:
+    import postgres
+    from bounded_log import redirect_service_log
+    from show_runtime_info import merge, read_config, validate_url
 from neurobuild.application.projects import ProjectApplication
 from neurobuild.infrastructure.artifacts import LocalArtifactStore
 from neurobuild.infrastructure.ifc_engine import IfcEngine
@@ -36,6 +43,10 @@ def context():
     if profile not in ("rtx5090", "a100"):
         raise ValueError("Choose an existing runtime profile")
     settings = merge(read_config("common.json"), read_config(profile + ".json"))
+    if "MODEL_SERVER_URL" in os.environ:
+        validate_url("MODEL_SERVER_URL", os.environ["MODEL_SERVER_URL"])
+        # LocalRequirementClient and Operations also enforce loopback/no-proxy.
+        settings["network"]["model_server_url"] = os.environ["MODEL_SERVER_URL"]
     state = Path(os.environ.get("NEUROBUILD_STATE_DIR", str(ROOT / "var"))).resolve()
     if not state.is_relative_to((ROOT / "var").resolve()):
         raise ValueError("Service state must remain in this project's ignored var directory")
@@ -74,11 +85,20 @@ def initialize():
 
 def run(component):
     settings, state, store, repository, viewer = context()
+    if "NEUROBUILD_SERVICE_LOG" in os.environ:
+        log = Path(os.environ["NEUROBUILD_SERVICE_LOG"])
+        if not log.resolve().is_relative_to(state / "logs") or log.is_symlink():
+            raise ValueError("Service log must be in the private state log directory")
+        redirect_service_log(log)
     if component == "model":
         if settings["profile"] != "rtx5090":
             raise ValueError("Use the previously documented A100 model launcher on that server; not validated here")
-        environment = dict(os.environ, CUDA_VISIBLE_DEVICES="1")
-        os.execve(sys.executable, [sys.executable, "-B", str(ROOT / "scripts/rtx_model_server.py")], environment)
+        os.environ["CUDA_VISIBLE_DEVICES"] = "1"
+        try:
+            from .rtx_model_server import main as model_main
+        except ImportError:
+            from rtx_model_server import main as model_main
+        raise SystemExit(model_main())
     if component == "worker":
         runtime = settings["runtime"]
         model = LocalRequirementClient(settings["network"]["model_server_url"], runtime["served_model_name"],
@@ -118,6 +138,29 @@ def identity(pid):
         return None
 
 
+def signal_owned(item, sig=signal.SIGTERM):
+    """Pin the process before checking start ticks; never signal a recycled PID.
+
+    Some Conda Python builds omit the pidfd wrappers. Linux x86_64/aarch64 share
+    these syscall numbers; ENOSYS is a hard failure, never an unsafe kill fallback.
+    """
+    if os.uname().machine not in ("x86_64", "aarch64"):
+        raise RuntimeError("Owned-process signalling requires a supported Linux pidfd ABI")
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+    pidfd = libc.syscall(ctypes.c_long(434), ctypes.c_int(item["pid"]), ctypes.c_uint(0))
+    if pidfd < 0:
+        raise OSError(ctypes.get_errno(), "Could not pin owned service process")
+    try:
+        if identity(item["pid"]) == item["start_ticks"]:
+            result = libc.syscall(ctypes.c_long(424), ctypes.c_int(pidfd), ctypes.c_int(sig),
+                                  ctypes.c_void_p(), ctypes.c_uint(0))
+            if result < 0:
+                raise OSError(ctypes.get_errno(), "Could not signal pinned service process")
+    finally:
+        os.close(pidfd)
+
+
 def manage(action, components):
     _, state, _, _, _ = context()
     directory = state / "run"
@@ -136,8 +179,9 @@ def manage(action, components):
                     continue
                 logdir = state / "logs"
                 logdir.mkdir(mode=0o700, exist_ok=True)
-                log = logdir / (name + "-" + time.strftime("%Y%m%d-%H%M%S") + ".log")
+                log = logdir / (name + "-" + time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(4) + ".log")
                 environment = dict(os.environ, CUDA_VISIBLE_DEVICES="", PYTHONNOUSERSITE="1")
+                environment["NEUROBUILD_SERVICE_LOG"] = str(log)
                 with log.open("xb") as stream:
                     child = subprocess.Popen([sys.executable, "-B", str(Path(__file__).resolve()), "run", name],
                         cwd=ROOT, env=environment, stdin=subprocess.DEVNULL, stdout=stream,
@@ -153,12 +197,7 @@ def manage(action, components):
                 if not item or identity(item["pid"]) != item["start_ticks"]:
                     print(name + ": not running")
                     continue
-                pidfd = os.pidfd_open(item["pid"])
-                try:
-                    if identity(item["pid"]) == item["start_ticks"]:
-                        signal.pidfd_send_signal(pidfd, signal.SIGTERM)
-                finally:
-                    os.close(pidfd)
+                signal_owned(item)
                 deadline = time.monotonic() + 10
                 while identity(item["pid"]) == item["start_ticks"] and time.monotonic() < deadline:
                     time.sleep(0.2)

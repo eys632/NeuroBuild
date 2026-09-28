@@ -1,5 +1,11 @@
 # NeuroBuild_v2 결정 기록
 
+## D052 — 2026-09-29 실제 브라우저 검증과 내부 운영 경계
+
+React/Vite/Three를 같은 FastAPI origin으로 제공한다. 실제 IFC→GLB+source checksum/Revision/GlobalId를 검증하고 viewer raycast를 후보 선택에 연결한다. 로그인은 단일 operator의 private hash/signing key, HttpOnly SameSite session과 CSRF/Host/Origin을 사용한다. 사용자 서비스는 project registry+PID start ticks+pidfd, DB single-worker lock으로 관리한다. Conda의 pidfd Python wrapper 부재는 동일 Linux syscall로 해결하며 unsafe PID kill로 fallback하지 않는다. API/Worker/model 로그는16MiB 후 drain/discard하되 기존 데이터/증거를 자동 삭제하지 않는다.
+
+RTX5090은 pinned4B/BF16/vLLM0.29.0+cu129로 실제12개 browser case를 통과했다. child-only Conda libstdc++와 공식 sampler switch는 runtime 수정이며 model/prompt/parser/정답을 바꾸지 않았다. 최종 회귀468개와 증거를 보존한다. 이 결론은 내부 기술 경로의 완료이며 사람 검수·Product MVP/Pilot·A100 현장 통합 성공으로 확대하지 않는다. Native hard timeout/RUNNING 취소·복잡한 분산 복구는 이번 범위 밖이다.
+
 ## D051 — 2026-09-28 사용자 범위와 현재 checkout의 durable 연결
 
 최신 사용자는 Qwen3-4B-Instruct-2507을 유지하며 내부 브라우저 MVP까지 진행하도록 명시했다. 이번 범위에서는 D010/D024 이후의 후보 탐색·품질 gate 대기를 개발 선행조건으로 사용하지 않는다. 과거 모델 FAIL, auto-gold와 사람 미검수 상태는 그대로 유지하며 품질 PASS로 재분류하지 않는다. 실제 checkout에는 이전 대화의 Phase7 코드가 없으므로 기존 Phase4 서비스에 repository buffer와 publication hook만 추가해 durable 경계를 복원한다.

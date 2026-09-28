@@ -1,5 +1,7 @@
 # NeuroBuild_v2 장기 실행 계획
 
+2026-09-29 완료 갱신: 이번 RTX5090 GPU1의 내부 기술 MVP 범위는 Phase8–11까지 실제 browser12개/회귀468개로 검증했다. [최종 보고](FINAL_INTERNAL_MVP_REPORT.md)와 STATUS가 현재 결과다. 자동 확장 없이 최종 사용자 검토로 종료한다. A100 이번 실행, Product MVP/Pilot, 모델 품질의 사람 검수는 미완료다. 아래 최초 계획의 모델 후보 탐색 대기는 D051로 대체되며 과거 품질 실패는 보존한다.
+
 2026-09-28 재개 지침: 최신 사용자 요청의 내부 기술 MVP 범위·기본 인증·loopback 접근·지속 Worker·GLB Viewer·실제 브라우저 검증을 적용한다. 모델 후보 탐색과 과거 전체 평가 반복은 이번 범위가 아니다. Phase7 완료 보고와 현재 checkout의 차이는 STATUS에 기록했으며, 현재 Domain/IFC/Persistence를 보존하면서 누락된 durable 실행 경계부터 검증한다. Phase8–11은 각 구현 검증 후 계속 진행하고, 실제 blocker 또는 최종 내부 MVP 검증 완료 시에만 멈춘다. 기존 제품 안전 조건과 과거 품질 결과는 낮추거나 재분류하지 않는다.
 
 갱신: 2026-09-19 KST. 목표는 **동일한 Application Code를 사용하는 A100/RTX 5090 Internal Technical MVP**다. 현재 진행 상태는 [STATUS.md](STATUS.md), 결정은 [DECISIONS.md](DECISIONS.md), 실행 근거는 [EXECUTION_LOG.md](EXECUTION_LOG.md)에 기록한다.
@@ -14,7 +16,7 @@ Phase 11을 통과하면 `docs/FINAL_INTERNAL_MVP_REPORT.md`를 작성하고 최
 
 - 공통 `v2` branch와 단일 source tree를 사용한다. 서버별 Application 복제와 business logic 분기를 금지한다. 차이는 GPU runtime, network/deployment, resource configuration에 둔다.
 - A100은 physical GPU 3만, RTX 5090은 physical GPU 1만 사용한다. 각각 `CUDA_VISIBLE_DEVICES=3`/`1`, 내부 논리 장치 `cuda:0`, 초기 TP=1이다. 다른 GPU fallback이나 타인 process 조작은 하지 않는다.
-- RTX 5090은 접근 불가능하므로 PREDICTED/UNVERIFIED다. 나중에 동일 commit으로 별도 compatibility validation을 할 수 있게 준비하며 실측하지 않은 결과를 VERIFIED로 표시하지 않는다.
+- RTX 5090은2026-09-28~29 GPU1에서 내부 기술 MVP를 실측했다. A100의 이번 공통 코드/browser/runtime 현장 검증은 NOT_RUN이다. 이전 A100 결과를 이번 실행의 성공으로 승계하지 않는다.
 - Headless 동작을 유지한다. IFC → server conversion → GLB/object metadata → browser/Three.js/WebGL로 표시한다. X/monitor/GUI window를 요구하지 않는다.
 - LLM은 semantic requirement와 제안을 만들고 BIM Tool은 검증된 operation을 결정론적으로 실행한다. LLM은 GlobalId, raw IFC rewrite, geometry mutation, 단위 변환 등 deterministic arithmetic을 담당하지 않는다.
 - 첫 capability는 IFC4, 단일 IfcFurniture, 동일 Storey의 상대 XY 이동 `MOVE_FURNITURE`다. 내부 표준 단위는 **metre**다. Z/rotation/scale/floor 변화 금지, GlobalId 보존, unsupported placement 거절을 유지한다.

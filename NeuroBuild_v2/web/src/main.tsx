@@ -13,7 +13,7 @@ type Review = { workflow_id: string; status: string; requirement: { source_text:
   proposal_fingerprint: string | null; movement_metres: { dx: string; dy: string } | null;
   confirmation: { target: { global_id: string } } | null; result_revision_id: string | null };
 type Job = { job_id: string; kind: string; status: string; error_code: string | null; recovery_required: boolean;
-  execution_id: string; workflow_id: string | null; result_revision_id: string | null; timeout_seconds: number };
+  execution_id: string; workflow_id: string | null; proposal_id: string | null; result_revision_id: string | null; timeout_seconds: number };
 type Snapshot = { project: Project; revisions: Revision[]; reviews: Review[]; jobs: Job[] };
 let csrf = '';
 const key = () => crypto.randomUUID();
@@ -167,7 +167,7 @@ function App() {
       <p className="muted">대기 작업만 취소할 수 있습니다. 시간 제한은 결과 공개를 차단하며, 실행 중 연산을 강제 종료하지 않습니다.</p>
       <div className="table-wrap"><table><thead><tr><th>작업</th><th>상태</th><th>오류 / 추적</th><th/></tr></thead><tbody>{snapshot?.jobs.map(job => <tr key={job.job_id} data-job-id={job.job_id}>
         <td>{job.kind}<small>{job.job_id}</small></td><td><span className={`job-status ${job.status}`}>{labels[job.status] || job.status}</span>{job.recovery_required && <b className="warning">자동 재실행 없음 · 상태 점검 필요</b>}</td>
-        <td>{job.error_code || '—'}<details><summary>추적 ID</summary><small>Execution {job.execution_id}<br/>Review {job.workflow_id || '—'}<br/>Revision {job.result_revision_id || '—'}</small></details></td>
+        <td>{job.error_code || '—'}<details><summary>추적 ID</summary><small>Execution {job.execution_id}<br/>Review {job.workflow_id || '—'}<br/>Proposal {job.proposal_id || '—'}<br/>Revision {job.result_revision_id || '—'}</small></details></td>
         <td>{job.status === 'queued' && <button className="secondary" disabled={busy} onClick={() => act(async () => { await post(`/projects/${project}/jobs/${job.job_id}/cancel`, {}); })}>취소</button>}</td></tr>)}</tbody></table></div></section>
     </>}</>}
   </main></div>;

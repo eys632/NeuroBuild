@@ -88,6 +88,7 @@ class DurableJobTests(unittest.TestCase):
             worker.run_once()
         job = self.queue.job(self.project.project_id, job_id)
         self.assertEqual(job["status"], "succeeded")
+        self.assertEqual(job["proposal_id"], str(workflow.proposal.proposal_id))
         result = self.store.get_revision(UUID(job["result_revision_id"]))
         self.assertEqual(result.parent_revision_id, self.base.revision_id)
         self.assertEqual(self.store.get_project(self.project.project_id).head_revision_id, result.revision_id)

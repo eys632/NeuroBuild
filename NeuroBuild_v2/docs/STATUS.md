@@ -1,14 +1,15 @@
 # NeuroBuild_v2 실행 상태
 
-## 2026-09-28 구현 checkpoint — 브라우저 Live 검증 진행 중
+## 2026-09-29 — 내부 브라우저 기술 MVP 검증 완료
 
-- 공통 서비스 재사용: durable Review/Queue migration002, 별도 Target/Proposal 응답 transaction, singleton worker, 같은 session의 Revision/Job publication, deadline fencing, queued 취소와 제한 retry 구현.
-- FastAPI/단일 운영자 session·CSRF·Host/Origin 보호, 업로드 job/Revision 다운로드/Review/Approval API 구현. React/TypeScript 화면과 IFC→GLB/GlobalId 매핑 구현 및 build 성공. 브라우저 E2E와 실제 4B 전체 흐름은 아직 미완료다.
-- 검증: 기존 baseline444개 중443 PASS/모델 환경 probe1 skip. 환경 설치 중 Torch 미설치로 그 probe1 FAIL을 기록한 뒤 설치 완료. 최신 CPU/실제 PostgreSQL 회귀 **463/463 PASS, skip0** (`var/pre-browser-regression.log`), GLB3개/Artifact20개/guard27개 추가 표적 검사 PASS. 테스트 모델 double을 실제 LLM 검증으로 부르지 않는다.
-- 환경: 기존 backend Conda/pip lock 재현. RTX model Python3.12.14, vLLM0.29.0+cu129/Torch2.13.0+cu129 설치, 별도 hash lock 보존. 고정 Qwen3-4B manifest12개 checksum 검증. Node22.20.0/React19.3/Three0.186.1와 Playwright1.63/Chromium153 프로젝트 내부 설치.
-- 실제 서비스: private PostgreSQL 실행 중. `scripts/internal.py`의 소유 PID/start-ticks registry 아래 loopback API8000/Worker 실행 중. 모델 guard 첫 시작의 SQLite/ICU CXXABI 충돌은 child LD_LIBRARY_PATH로 해결했고 재기동 관찰 중. 현재값은 `.conda/bin/python -B scripts/internal.py status`와 `var/reports/rtx-model.json`에서 확인한다.
-- 다음: 모델 /v1/models와 실제 Requirement 응답 확인 → 격리 browser fixture에서 기본/회전/모호성/미지원/승인 분리/restart/실패·stale·duplicate 검증 → 운영 화면 및 실행 문서 정리 → 최종 regression/secret 검사/일반 commit·push.
-- 사용자 코드 변경은 시작 시 없었고 현재 dirty 파일은 이번 작업의 변경이다. 기존 revision/사용자 IFC 삭제 없음. 자동 orphan 정리 없음. A100 현장 실행 없음. 모델 품질의 사람 미검수·과거 실패 결과 유지.
+- 실제 project `/home/eys632/NeuroBuild/NeuroBuild_v2`, Git root 부모, branch `v2`. 기존 durable/API/Viewer checkpoint `057f6af7b5bbc67a8eb94eaab522d1e99292f69f`은 origin/v2 push와 hash 일치 확인. 아래 최종 안정화 변경의 commit/push 확인을 마지막으로 수행한다.
+- Phase7 누락분을 기존 서비스에 연결했고 Phase8 API, Phase9 화면/실제 IFC→GLB Viewer, Phase10 운영/사용자 서비스, Phase11 실제 browser 흐름을 완료했다. 대상 확인과 변경안 승인은 별도다. [최종 보고](FINAL_INTERNAL_MVP_REPORT.md), [실행 안내](internal_mvp_runbook.md).
+- 최종 코드 검증: **468/468 unit/integration PASS, skip0**(17.560s), TypeScript/Vite build PASS, 실제4B/DB/Worker/IFC/Chromium browser **12/12 PASS**. Local `var/final-regression-v2.log`, `var/browser-final.log`; browser run `92daccdcb3cd4c11affcb51df133ae0b`. [파일별 code/artifact hash 증거](../evaluations/browser_mvp/final_verification.json).
+- 실제 서비스 상태를 인증된 운영 API에서 확인: API ready, DB ready, Worker running, model ready. API127.0.0.1:8000, model127.0.0.1:8003, PostgreSQL private socket55432. 모든 acceptance fixture 서비스 종료 확인. 사용자 서비스만 남긴다. 상태는 `.conda/bin/python -B scripts/internal.py status`, 종료는 runbook을 따른다. 서비스 PID는 registry로 관리하며 문서의 오래된 PID로 종료하지 않는다.
+- 환경: backend 기존 lock 재현, model Python3.12.14/vLLM0.29.0+cu129/Torch2.13.0+cu129, pinned Qwen3-4B manifest12개 일치. Node22.20.0/React19.3/Three0.186.1, Playwright1.63/Chromium153. Backend/model 각각 pip check PASS. GPU1만 사용, GPU0 미조회·미사용. A100 이번 실행 **NOT_RUN**.
+- 이미 해결한 실패: model ABI/FlashInfer startup, Conda pidfd wrapper 부재, viewer test 준비 전 클릭, bounded log 통합의 GPU mask 누락. 최초 client50초 timeout은 원인 미확정이며 실패로 보존; 이후 실제 browser 전체 및 재시작 후 READY2.322초 관측. 미해결 필수 blocker 없음. Three bundle 크기와 TestClient deprecation은 후속 최적화/유지보수다.
+- 재실행 불필요: 변경 없는468회귀·12browser 통합·완료한 과거 모델 대규모 평가. 다음은 final index secret/diff/증거 검토 → 일반 commit/push/원격 확인 → 사용자 최종 검토 전달 후 자율 작업 종료다. Product MVP·Pilot·모델 품질 사람 검수는 완료하지 않았다. native hard timeout/RUNNING 취소와 A100 현장 검증은 남은 범위다.
+- 시작 시 사용자 미커밋 변경 없음. 기존 사용자 코드·IFC·Revision·DB·로그 보존, orphan 자동 정리 없음, 다른 사용자 프로세스·전역 환경·main 미변경. 불확실한 Apply 자동 replay 없음. 공개 배포/새 모델 탐색/RAG/미지원 BIM operation 확장은 자동 진행하지 않는다.
 
 아래 재개 조사 항목은 작업 시작 시 관측이며 위 checkpoint가 현재 상태다.
 

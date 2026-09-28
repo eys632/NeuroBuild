@@ -1,5 +1,19 @@
 # NeuroBuild_v2 실행 기록
 
+## 2026-09-29 — 실제 브라우저 통합 완료와 최종 안정화
+
+- checkpoint `057f6af7b5bbc67a8eb94eaab522d1e99292f69f` 생성 후 `git push origin v2` 성공, `git ls-remote --heads origin v2` hash 일치 확인. 당시 전체 index2032개 secret scanner findings0/errors0. 이후 안정화 변경만 추가했다.
+- RTX 첫 startup의 SQLite/ICU ABI는 child-only LD_LIBRARY_PATH로 수정. 다음 FlashInfer sampler SM120 오류는 공식 VLLM_USE_FLASHINFER_SAMPLER=0으로 수정했다. 이후 model alias/API/EngineCore owned listener loopback와 실제 inference 확인. GPU0 미조회. 최초 client50초 timeout은 실패로 남겼고 원인은 확정하지 않았다. 별도 model 재시작 후 첫 READY2.322초 관측.
+- browser 첫 run95fb8653147e4e098e27d071ae4dbfa6는 basic을 통과한 뒤 Conda Python pidfd wrapper 부재로 restart/cleanup 실패. Linux pidfd syscall helper로 수정 후 해당 fixture API/Worker를 안전하게 종료했다. identity mismatch가 타인 PID를 signal하지 않는 단위 검증 추가.
+- 분리 browser suite basic677dff7eb436432b88bb3f4a0a84d6a5(4case), failures7a95ac28ffa74d45a69af2209e112144(7case), selection16c892ae309649be81ee1395877f9c56(1case) PASS. selection 직전 runeb17d77ab9bd4acd993d8b136d0e781c는 화면 poll 전에 click하여 FAIL; 실제 후보가 보일 때까지 기다리도록 harness만 수정했다. 실패 run/fixture 데이터 보존.
+- Proposal ID 추적 연결, owned process 종료, occupied model endpoint 거절,16MiB bounded log 추가. bounded log 통합 때 model dispatch mask 누락을 guard가 CUDA_MASK_MISMATCH로 GPU 실행 전 거절. explicit GPU1 mask와 재발 테스트 추가 후 fresh5sample resource gate로 정상 재시작했다. 기존 process/log/data는 삭제하지 않았다.
+- 최종 `CUDA_VISIBLE_DEVICES='' NEUROBUILD_TEST_DSN=<private socket DSN> .conda/bin/python -B -m unittest discover -s tests -q` → **468/468 PASS, skip0,17.560s**, `var/final-regression-v2.log`. 직전467PASS는 마지막 mask 테스트 전 기록이며 최종 결과로 대체한다. FastAPI TestClient의 httpx deprecation warning1은 통과와 별도로 기록한다.
+- `PATH=<project Node22>/bin:$PATH npm --prefix web run build` → TypeScript/Vite PASS,22modules, bundle875.58kB(크기 warning). 이미 설치한 backend/model 각각 pip check PASS, npm audit0. 동일 dependency 검사를 불필요하게 반복하지 않았다.
+- `CUDA_VISIBLE_DEVICES='' .conda/bin/python -B scripts/browser_acceptance.py --suite all` → **12/12 PASS**, run92daccdcb3cd4c11affcb51df133ae0b, KST00:11:19~00:12:41. 실제 model/Worker/PG/IFC/headless Chromium, software WebGL. 원본 download byte/checksum, world delta+X1m, 비대상/회전 보존, revision/GLB mapping, 승인 분리, stale/duplicate/restart/failure/reject 검증. Rotated-Restart screenshot 시각 검토. `var/browser-final.log` 및 해당 run report/screenshots 보존.
+- 최종 인증된 실제 API 운영 snapshot: api/db/model ready, worker running, profile rtx5090/4B; free349967515648bytes 관측. 모든 `var/browser-acceptance/*/run/internal-services.json`의 owned PID/start ticks 확인 → active fixture 서비스0. 사용자용 API/Worker/model/private PG만 유지. 비밀번호·session값은 출력하지 않았다.
+- 공개 증거는 `evaluations/browser_mvp/final_verification.json`에 synthetic 결과와89개 코드/재현 파일 SHA256, 로컬 로그·스크린샷 checksum만 기록했다. 모델 guard snapshot은 aggregate peak15068MiB/min-free17027MiB 관측이며 모델 단독 상한을 주장하지 않는다. 실제 사용자 IFC/secret/raw 외부응답 미커밋.
+- Phase9/10/11와 실행/최종 보고 문서 정리. Architecture/security/cross-server 자체 review는 Phase11에 기록. A100 NOT_RUN, 모델 품질 NOT_HUMAN_VERIFIED, Product MVP/Pilot 미완료 유지. 최종 index/diff 검토와 normal commit/push/remote 확인을 다음 checkpoint로 남긴다.
+
 ## 2026-09-28 — Durable/API/Viewer 구현 및 RTX runtime 복원
 
 - backend explicit Conda lock + hash pip lock + editable install 성공. `scripts/postgres.py init/start`로 이 checkout 소유 cluster를 생성했고 TCP 없이 private socket 사용. 초기 서비스/8000·8003·3000 조회에서 기존 project 서비스 없음.

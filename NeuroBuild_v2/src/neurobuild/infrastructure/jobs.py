@@ -91,13 +91,17 @@ class JobRepository:
 
     def jobs(self, project_id=None):
         with self.store._connection() as conn:
-            rows = conn.execute("SELECT * FROM jobs WHERE (%s::uuid IS NULL OR project_id = %s) "
-                                "ORDER BY created_at DESC LIMIT 200", (project_id, project_id))
+            rows = conn.execute("SELECT j.*,r.state->'proposal'->>'proposal_id' AS proposal_id FROM jobs j "
+                                "LEFT JOIN target_reviews r ON r.workflow_id=coalesce(j.workflow_id,j.result_workflow_id) "
+                                "WHERE (%s::uuid IS NULL OR j.project_id = %s) "
+                                "ORDER BY j.created_at DESC LIMIT 200", (project_id, project_id))
             return [self._public_job(row) for row in rows]
 
     def job(self, project_id, job_id):
         with self.store._connection() as conn:
-            row = conn.execute("SELECT * FROM jobs WHERE job_id = %s AND project_id = %s", (job_id, project_id)).fetchone()
+            row = conn.execute("SELECT j.*,r.state->'proposal'->>'proposal_id' AS proposal_id FROM jobs j "
+                               "LEFT JOIN target_reviews r ON r.workflow_id=coalesce(j.workflow_id,j.result_workflow_id) "
+                               "WHERE j.job_id = %s AND j.project_id = %s", (job_id, project_id)).fetchone()
             require(row is not None, "JOB_NOT_FOUND")
             return self._public_job(row)
 

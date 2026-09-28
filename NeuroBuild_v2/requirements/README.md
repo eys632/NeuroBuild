@@ -1,5 +1,7 @@
 # Common Backend environment
 
+2026-09-28~29 RTX5090 checkout에서도 기존 backend Conda/pip lock 재현과 실제 PostgreSQL/IFC 회귀를 검증했다. API와 headless 브라우저 검증용 최소 추가 의존성은 `web-linux-64.pip.lock`에 hash로 고정했다. 현재 전체 실행·재현 순서는 [internal MVP runbook](../docs/internal_mvp_runbook.md)을 따른다. 아래 A100 내용은 최초 구성 기록이다.
+
 2026-09-20 A100에 project `.conda`, Python3.12.14를 만들었다. Phase1 Domain은 표준 라이브러리만 사용한다.
 Phase2에서 실제 transaction 검증을 위해 PostgreSQL17.11과 psycopg3.2.10을 추가했다.
 Conda는 Python/pip/build 도구와 PostgreSQL/client를 공급하며 base에 프로젝트 dependency를 설치하지 않는다.
@@ -21,6 +23,7 @@ python --version
 python -m pip --version
 echo "$CONDA_PREFIX"
 python -m pip install --require-hashes --no-deps -r requirements/backend-linux-64.pip.lock
+python -m pip install --require-hashes --no-deps -r requirements/web-linux-64.pip.lock
 python -m pip install --no-build-isolation --no-deps -e .
 bash scripts/test_backend.sh
 ```

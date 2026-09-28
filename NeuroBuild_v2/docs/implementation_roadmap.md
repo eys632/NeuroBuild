@@ -1,5 +1,7 @@
 # NeuroBuild_v2 구현 로드맵
 
+2026-09-29 갱신: RTX5090 내부 기술 MVP 범위를 Phase11까지 실제 검증했다. [최종 결과](FINAL_INTERNAL_MVP_REPORT.md)를 따른다. 모델 후보 재탐색 없이 기존4B를 사용했고 사람 품질 검수·A100 현장 검증·Product MVP/Pilot은 이번 완료 범위가 아니다.
+
 기준일: 2026-09-19. 사용자 지침 변경으로 **Phase별 승인 없이 Phase11 Internal Technical MVP까지 자율 진행**한다. 아래 단계는 계획이며 완료 선언이 아니다. 전체 acceptance/dependency/gate는 [MASTER_PLAN.md](MASTER_PLAN.md), 진행 상태는 [STATUS.md](STATUS.md)가 기준이다. 제품/데이터 불변 조건은 [architecture_blueprint.md](architecture_blueprint.md)를 따른다.
 
 ## 단계와 완료 기준
@@ -14,7 +16,7 @@
 | **5 — Model Runtime + Requirement Pipeline** | `.conda-vllm` 구성, A100 우선 후보 1~2개 평가, local Model Adapter, schema 기반 Requirement parsing | 허용 GPU만 사용; runtime 호환성/라이선스/메모리 확인; endpoint contract 검증; 평가 재현 정보; 최종 모델 선택은 실측 근거로 결정 |
 | **5.x — Requirement Quality Hardening** | 한국어 표현, 모호성, 부정/조건, 단위, 복수 operation, target preservation, unsupported handling 강화 | 고정 evaluation set의 semantic/critical-error 지표 및 regression 확인; 단순 JSON 성공률만으로 통과시키지 않음 |
 | **6 — Object Resolution + Natural Language Technical Vertical Slice** | 실제 revision inventory의 후보 조회, 사용자 target 확인, 한국어 요청에서 MOVE_FURNITURE까지 연결 | LLM 생성 GlobalId 채택 금지; 모호한 후보는 사용자 선택; 별도 proposal 승인 후 새 IFC revision까지 end-to-end 확인 |
-| **7 — Durable Job/Worker + Human Review Persistence** | PostgreSQL job queue, lease/heartbeat, retry/idempotency, durable review/resume | Worker crash/중복 delivery/lease 만료 검증; review 대기 시 Worker 반환; approve와 enqueue 원자성; 중복 Apply가 새 revision을 만들지 않음 |
+| **7 — Durable Job/Worker + Human Review Persistence** | PostgreSQL queue, single Worker/session advisory lock, 제한 retry/idempotency, durable review/resume | Worker crash/중복 claim/연결 상실 검증; review 대기 시 Worker 반환; approve와 enqueue 원자성; 중복 Apply가 새 revision을 만들지 않음; lease/heartbeat는 필요 시 확장 |
 | **8 — API** | 공통 service를 HTTP interface로 노출, project/revision/review/job/artifact 접근, 오류 계약 | 장기 요청은 job ID 반환; 승인/프로젝트 접근 검증; 내부 trace 비노출; API integration test; network 설정으로 서버 전환 |
 | **9 — Frontend + Viewer** | React/TypeScript 및 Next.js 검토, review UI, IFC→GLB+metadata, 브라우저 viewer | 서버 GUI 없이 동작; object selection와 GlobalId mapping; target 확인/proposal 승인 UI 분리; revision별 파생 artifact 일관성 |
 | **10 — Admin / Observability** | runtime/server/URL/GPU/model health, worker/job/storage/revision/error 관리 | trace/project/job/proposal/revision/execution 연결; secret/chain-of-thought 비저장; 실패·용량·복구 상태 확인 |
