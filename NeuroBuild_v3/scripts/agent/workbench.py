@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from backend import autonomous_web
 from backend.model_gateway import gateway
+from backend.store import frontend_dir
 
 
 def logical_digest(db):
@@ -128,12 +129,12 @@ def main():
             isolation = check_isolation()
         except (ValueError, RuntimeError, OSError, KeyError) as exc:
             isolation = {"error": str(exc)[:250]}
-        built = (ROOT / "frontend/dist/index.html").is_file()
+        built = (frontend_dir() / "index.html").is_file()
         print(json.dumps({"directory": str(location), "frontend_built": built, "models": models,
                           "isolation": isolation}, ensure_ascii=False, indent=2))
         return 0 if built and all(m["available"] for m in models) and "error" not in isolation else 1
-    if not (ROOT / "frontend/dist/index.html").is_file():
-        parser.error("Build frontend/dist first. See docs/autonomous/OPERATIONS.md.")
+    if not (frontend_dir() / "index.html").is_file():
+        parser.error(f"Build {frontend_dir()} first. See docs/autonomous/OPERATIONS.md.")
     print(f"IFC workspace {location}   http://127.0.0.1:{args.port}/", flush=True)
     return serve(location, args.port)
 

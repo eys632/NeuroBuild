@@ -8,7 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
-from time import monotonic
+from time import monotonic, sleep
 from uuid import uuid4
 
 from . import agent_evaluation, sandbox_runner as sandbox
@@ -38,7 +38,16 @@ def save(path: Path, value: dict) -> None:
     tmp = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
     try:
         tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
-        os.replace(tmp, path)
+        # On Windows even brief read-only access without FILE_SHARE_DELETE can
+        # block atomic publication. Never truncate or rewrite the live file.
+        for attempt in range(6):
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) not in (5, 32, 33) or attempt == 5:
+                    raise
+                sleep(0.02 * 2**attempt)
     finally:
         tmp.unlink(missing_ok=True)
 

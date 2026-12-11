@@ -20,12 +20,16 @@ const liveDB = () => readFile(join(root, 'runtime/neurobuild.sqlite3')).then(sha
 const previousHash = await liveDB();
 const started = new Date().toISOString();
 const report = { mode, started, checks: [], screenshots: [] };
+const entries = ['frontend/dist/index.html'];
+if (process.env.NEUROBUILD_REVIEW_BUILD === '1') entries.push('runtime/web-reassessment/frontend-dist/index.html');
 const sources = [
-  'frontend/dist/index.html', 'frontend/src/App.tsx', 'frontend/src/Admin.tsx',
+  ...entries,
+  'frontend/src/App.tsx', 'frontend/src/Admin.tsx', 'frontend/src/JobEvidence.tsx',
   'frontend/src/api.ts', 'frontend/src/Projects.tsx', 'frontend/src/Studio.tsx',
   'frontend/src/SandboxDiagnostics.tsx', 'frontend/src/styles.css', 'frontend/src/Viewer.tsx',
   'frontend/src/previewBounds.ts',
-  'backend/autonomous_agent.py', 'backend/autonomous_web.py', 'backend/bim.py',
+  'backend/autonomous_agent.py', 'backend/autonomous_web.py', 'backend/bim.py', 'backend/web_contract.py',
+  'backend/contract_validation.py', 'backend/quality_probes/constraints.py', 'backend/main.py', 'backend/store.py',
   'backend/placement_guard.py', 'backend/agent_probes/bimkit.py', 'backend/bim_knowledge.py',
   'backend/operation_guide.py', 'backend/quality_probes/measure.py', 'backend/agent_probes/requirements.py',
   'backend/workflows.py', 'backend/sandbox_runner.py', 'backend/semantic_checks.py',
@@ -492,7 +496,7 @@ async function exercise() {
 try {
   await exercise();
   assert.equal(await liveDB(), previousHash);
-  assert.equal(sha256(await readFile(join(root, 'frontend/dist/index.html'))), sourceHashes['frontend/dist/index.html']);
+  for (const file of entries) assert.equal(sha256(await readFile(join(root, file))), sourceHashes[file]);
   assert.deepEqual(browser.exceptions, []);
   assert.deepEqual(browser.blocked, []);
   report.externalPageRequests = browser.blocked.length;

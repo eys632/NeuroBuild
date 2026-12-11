@@ -165,6 +165,16 @@ button.icon-button:hover { background: #a9bccc45; }
 .chat-panel .panel-header { flex-wrap: wrap; }
 .chat-panel .select-inline select { max-width: 115px; }
 .chat-job .error-text, .plan-panel { overflow-wrap: anywhere; }
+.contract-brief, .job-guidance { padding: 8px 10px; border-radius: 7px; font-size: .78rem; line-height: 1.55; overflow-wrap: anywhere; }
+.contract-brief { background: #edf6f4; color: #134f43; }
+.contract-brief p, .job-guidance p { margin-top: 3px; color: inherit; }
+.contract-basis, .contract-assumptions, .contract-brief .contract-limit { margin-top: 7px; }
+.contract-basis > div + div { border-top: 1px solid #c9dfdb; padding-top: 5px; margin-top: 5px; }
+.contract-assumptions ul { margin: 3px 0 0; padding-left: 1.2rem; }
+.contract-brief .contract-limit { color: #40575b; }
+.event-content .contract-brief, .event-content .job-guidance, .plan-panel .contract-brief { margin: 8px 0; }
+.job-guidance { color: #8d342a; background: #fff1ee; }
+.job-guidance.needs-info { color: #764a09; background: #fff7e5; }
 .candidate-summary strong { color: #134f43; }
 .candidate-summary .event-details[open] { max-height: 10rem; overflow-y: auto; }
 .candidate-summary .event-details pre { max-height: none; overflow: visible; }

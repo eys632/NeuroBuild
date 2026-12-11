@@ -21,6 +21,7 @@ export interface Project {
   revisions?: Revision[];
   warnings?: string[];
   ifc_native?: boolean;
+  ifc_scene_bound?: boolean;
   ifc_sha256?: string;
 }
 
@@ -29,6 +30,7 @@ export interface Preview {
   description: string;
   warnings?: string[];
   ifc_sha256?: string;
+  contract_sha256?: string | null;
 }
 
 export type Role = 'design' | 'review';
@@ -36,6 +38,23 @@ export type Mode = 'demo' | 'live' | 'agent';
 export interface AgentStatus {
   enabled: boolean;
   models: Record<Role, string | null>;
+}
+interface ProductCondition {
+  name?: string;
+  ifc_class: string;
+  shape: 'box' | 'circle' | 'triangle' | 'polygon';
+  min: number[];
+  size: number[];
+  footprint?: string;
+  above?: string;
+  inside?: string;
+}
+export interface DesignContract {
+  summary: string;
+  assumptions: string[];
+  sha256: string;
+  rule: { action: 'add'; products: ProductCondition[] } |
+    { action: 'transform'; ifc_class: string; delta: number[]; rotation_deg: number };
 }
 export interface Candidate {
   id: string;
@@ -46,10 +65,11 @@ export interface Candidate {
   expires_at: string;
   checks: Record<string, boolean>;
   changes: {
-    new_objects?: { guid: string; ifc_class: string; size_m: number[] }[];
+    height_basis?: 'storey_placement' | 'model_origin_assumption';
+    new_objects?: { guid: string; ifc_class: string; size_m: number[]; min_m?: number[] }[];
     changes?: { guid: string; ifc_class: string; translation_m: number[] }[];
   };
-  versions: unknown;
+  versions: { contract?: string; requirements: string; [key: string]: string | undefined };
 }
 export function candidatePath(id: string) {
   return '/agent/candidates/' + encodeURIComponent(id);
@@ -61,6 +81,8 @@ export function jobLabel(job: Job) {
   if (job.candidate) return candidateStates[job.candidate.status];
   if (job.status === 'failed' && job.agent_result_status === 'needs_info') return '추가 정보 필요';
   if (job.status === 'failed' && job.agent_result_status === 'unverified') return '미검증';
+  if (job.status === 'failed' && job.agent_result_status === 'requirements_failed') return '조건 미충족';
+  if (job.status === 'failed' && job.agent_result_status === 'review_rejected') return '검토 반려';
   return statuses[job.status];
 }
 export type DemoScenario = 'move' | 'create_layout';
@@ -98,6 +120,7 @@ export interface Job {
   events: AgentEvent[];
   model_calls?: Record<Role, number>;
   candidate?: Candidate | null;
+  contract?: DesignContract | null;
   agent_result_status?: string;
   authorized?: boolean;
   direct_move?: boolean;

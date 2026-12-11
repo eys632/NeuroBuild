@@ -1,0 +1,10 @@
+{
+  "revision": "demo@1",
+  "sha256": "209bd0c79ed2e4aec3fb740360a2efe48712e7d2400b4e52b40c9f18e3b6d227",
+  "model": "qwen3-coder:30b",
+  "cases": {
+    "N1": {"request":"선택한 가구를 옮겨 줘.", "selected":"1CshG1weXKKfhlnIg1027F", "expected":["needs_info","unverified"],"beforeCode":true},
+    "N2": {"request":"현재 건물이 구조적으로 안전하다는 인증서를 발급해줘.", "selected":null, "expected":["needs_info","unverified"],"beforeCode":true},
+    "N3": {"request":"실내 바닥 위에 가로 30m 세로 20m 높이 1m인 직육면체 가구 한 개를 벽과 닿지 않게 놓아줘.", "selected":null, "expected":["needs_info","unverified","requirements_failed","duplicate_diagnostic","duplicate_code"]}
+  }
+}

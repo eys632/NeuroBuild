@@ -7,3 +7,6 @@
 *.tsx text eol=lf
 *.css text eol=lf
 *.md text eol=lf
+/scripts/agent/web_protocol.json text eol=lf
+/scripts/agent/web_negative.json text eol=lf
+/scripts/agent/studio-review.cmd text eol=crlf

@@ -6,6 +6,7 @@ import { usePoll } from './hooks';
 import { Viewer } from './Viewer';
 import type { BimObject } from './Viewer';
 import { potentialOverlaps } from './previewBounds';
+import { ContractBrief, JobGuidance } from './JobEvidence';
 
 type Plan = Preview & { revision: number } & (
   | { command: Command; candidate?: never }
@@ -51,6 +52,7 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
   const [depth, setDepth] = useState('6');
   const lock = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const promptInput = useRef<HTMLTextAreaElement>(null);
   const originalObjects = project.objects ?? [];
   const activePlan = plan?.revision === project.revision ? plan : null;
   const objects = activePlan?.objects ?? originalObjects;
@@ -61,12 +63,16 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
   const activeJobs = jobs.filter(job => job.project_id === project.id && job.authorized !== false);
   const candidate = activePlan?.candidate;
   const overlaps = useMemo(() => candidate && potentialOverlaps(objects, candidate.changes), [objects, candidate]);
-  const currentCandidate = candidate && activeJobs.find(job => job.candidate?.id === candidate.id)?.candidate;
+  const candidateJob = candidate && activeJobs.find(job => job.candidate?.id === candidate.id);
+  const currentCandidate = candidateJob?.candidate;
   const candidateStatus = candidate && (currentCandidate?.status ?? candidate.status);
   const stale = candidateStatus === 'stale';
-  const agentUnavailable = mode === 'agent' && (!agentEnabled || originalObjects.length === 0);
+  const agentUnavailable = mode === 'agent' && (!agentEnabled || originalObjects.length === 0 || project.ifc_scene_bound === false);
   const canSave = !!activePlan && !busy && (!candidate || (agentEnabled && currentCandidate?.authorized &&
     currentCandidate.sha256 === candidate.sha256 && candidateStatus === 'pending' && !statusError &&
+    (activePlan.contract_sha256 ?? undefined) === candidate.versions.contract &&
+    currentCandidate.versions.contract === candidate.versions.contract &&
+    candidateJob?.contract?.sha256 === candidate.versions.contract &&
     Date.parse(candidate.expires_at) > Date.now() &&
     Object.keys(candidate.checks).length > 0 && Object.values(candidate.checks).every(value => value === true)));
   const downloadPath = candidate ? '/api' + candidatePath(candidate.id) + '/ifc' : ifcUrl(project.id, project.revision);
@@ -133,6 +139,10 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
     try {
       const preview = await request<Preview>(candidatePath(proposal.id));
       if (preview.ifc_sha256 !== proposal.sha256) throw new Error('미리보기와 검증된 후보의 IFC 해시가 다릅니다.');
+      if ((preview.contract_sha256 ?? undefined) !== proposal.versions.contract ||
+          job.contract?.sha256 !== proposal.versions.contract) {
+        throw new Error('작업 조건과 검증 결과의 해시가 다릅니다. 후보를 다시 요청하세요.');
+      }
       const existing = new Set(originalObjects.map(object => object.id));
       const added = preview.objects.find(object => !existing.has(object.id));
       setSelection(added?.id ?? job.selected_object_id ?? selection);
@@ -167,7 +177,8 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
     setBusy(true);
     setError('');
     try {
-      const decision = { project_id: project.id, base_revision: activePlan.revision, sha256: candidate?.sha256 };
+      const decision = { project_id: project.id, base_revision: activePlan.revision, sha256: candidate?.sha256,
+        contract_sha256: activePlan.contract_sha256 };
       if (candidate && reject) {
         await post<Job>(candidatePath(candidate.id) + '/reject', decision);
         setPlan(null);
@@ -243,6 +254,17 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
     void change(job.command);
   }
 
+  function reviseRequest(job: Job) {
+    if (prompt.trim() || !agentEnabled || job.base_revision !== project.revision) return;
+    setMode('agent');
+    setSelection(job.selected_object_id ?? null);
+    setPrompt(job.prompt);
+    requestAnimationFrame(() => {
+      promptInput.current?.focus();
+      promptInput.current?.setSelectionRange(job.prompt.length, job.prompt.length);
+    });
+  }
+
   return <main className="main studio-main">
     <div className="page-heading studio-heading">
       <div>
@@ -296,10 +318,17 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
               job.mode === 'demo' ? 'DEMO' : '기존 LLM'}</span><time>{date(job.created_at)}</time></div>
             <p className="chat-prompt">{job.prompt}</p>
             <div className="chat-result">
-              <span className={`status-chip status-${job.status}`}>{jobLabel(job)}</span>
+              <span className={`status-chip status-${job.agent_result_status === 'needs_info' ? 'queued' : job.status}`}>{jobLabel(job)}</span>
               <button className="text-button" type="button" onClick={() => onCollaboration(job.id)}>협업 기록 <ArrowRight size={12} /></button>
             </div>
-            {job.error && <p className="error-text">{job.error}</p>}
+            {job.contract && <ContractBrief plan={job.contract} compact />}
+            <JobGuidance job={job} />
+            {job.status === 'failed' && !job.direct_move && job.mode !== 'demo' && agentEnabled &&
+              project.ifc_scene_bound !== false && job.base_revision === project.revision && job.prompt.length <= 2000 &&
+              <button className="text-button" type="button" disabled={!!prompt.trim() || jobBusy || !!movingJob || busy || !!activePlan}
+                onClick={() => reviseRequest(job)}>
+                {job.mode === 'live' ? 'IFC 에이전트로 다시 작성' : '원래 요청 보완하기'} <ArrowRight size={12} />
+              </button>}
             {job.candidate && (job.candidate.authorized && job.candidate.status === 'pending' && job.base_revision === project.revision
               ? <button className="button small" type="button" disabled={!agentEnabled || !!movingJob || busy || !!activePlan}
                 onClick={() => void openCandidate(job)}>IFC 후보 미리보기</button>
@@ -336,12 +365,13 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
           </button>}
           <label className="sr-only" htmlFor="prompt">설계 요청</label>
           <div className="composer">
-            <textarea id="prompt" maxLength={mode === 'agent' ? 2000 : 4000} rows={3} placeholder="설계 또는 변경 요청을 입력하세요" value={prompt} onChange={event => setPrompt(event.target.value)}
+            <textarea id="prompt" ref={promptInput} maxLength={mode === 'agent' ? 2000 : 4000} rows={3} placeholder="설계 또는 변경 요청을 입력하세요" value={prompt} onChange={event => setPrompt(event.target.value)}
               onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) event.currentTarget.form?.requestSubmit(); }} />
             <button className="button primary send-button" aria-label="설계 요청 보내기" type="submit"
               disabled={!prompt.trim() || jobBusy || paused || !!activePlan || !!movingJob || agentUnavailable}><Send size={17} /></button>
           </div>
-          <p className="form-note">{paused ? '신규 요청이 일시 중지되었습니다.' : agentUnavailable ?
+          <p className="form-note">{paused ? '신규 요청이 일시 중지되었습니다.' : project.ifc_scene_bound === false ?
+            '표시 데이터 검사 기록이 없습니다. IFC를 다시 가져오세요.' : agentUnavailable ?
             (agentEnabled ? '먼저 단층 배치를 저장하거나 IFC를 불러오세요.' : 'IFC 에이전트가 비활성 상태입니다.') :
             activePlan ? '미리보기를 닫은 뒤 요청하세요.' : mode === 'agent' ? '격리 환경에서 후보를 만듭니다. 검증 결과를 확인하고 직접 저장하세요.' :
             '단층 배치, 가구 한 개 이동, 생성한 배치의 외벽당 창문 하나 추가를 지원합니다.'}</p>
@@ -393,8 +423,12 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
             {candidate && <div className="candidate-summary" data-candidate={candidate.id}>
               <p><strong>{candidateStates[candidateStatus ?? candidate.status]}</strong> · {date(candidate.expires_at)}까지</p>
               <p>원본 {originalObjects.length}개 → 후보 {objects.length}개 · 독립 검사 {Object.values(candidate.checks).filter(Boolean).length}개 통과</p>
+              {candidateJob?.contract && <ContractBrief plan={candidateJob.contract} />}
+              {candidate.changes.height_basis === 'model_origin_assumption' &&
+                <p>배치 가정 · 원본에 층 배치와 표고가 없어 확인된 프로젝트 원점 평면(Z 0m)을 사용했습니다.</p>}
               {candidate.changes.new_objects?.slice(0, 3).map(item => <p key={item.guid}>
-                {item.ifc_class} 추가 · {item.size_m.map(metres).join(' × ')} m
+                {item.ifc_class} 추가 · 실측 {item.size_m.map(metres).join(' × ')} m
+                {item.min_m && <><br />최소 좌표 {item.min_m.map((n, i) => 'XYZ'[i] + ' ' + metres(n)).join(' · ')} m</>}
               </p>)}
               {candidate.changes.changes?.slice(0, 3).map(item => <p key={item.guid}>
                 {item.ifc_class} 이동 · {item.translation_m.map((amount, index) => 'XYZ'[index] + ' ' + metres(amount)).join(' / ')} m
@@ -402,6 +436,7 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
               <details className="event-details"><summary>변경 내용 및 독립 검사</summary>
                 <code className="object-id">기준 IFC SHA-256 {candidate.base_sha256}</code>
                 <code className="object-id">후보 IFC SHA-256 {candidate.sha256}</code>
+                {candidate.versions.contract && <code className="object-id">설계 조건 SHA-256 {candidate.versions.contract}</code>}
                 <pre>{JSON.stringify({ 변경: candidate.changes, 검사: candidate.checks, 검증기: candidate.versions }, null, 2)}</pre>
               </details>
               {!activePlan.warnings?.length && <p>구조 안전·법규·시공성은 전문가 검토가 필요합니다.</p>}

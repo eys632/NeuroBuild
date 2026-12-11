@@ -8,7 +8,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.staticfiles import StaticFiles
 
 from backend import agent_diagnostics, autonomous_web, bim, monitoring, sandbox_diagnostics, workflows
-from backend.store import ROOT
+from backend.store import frontend_dir
 
 
 @asynccontextmanager
@@ -48,7 +48,7 @@ app.include_router(sandbox_diagnostics.router)
 app.include_router(agent_diagnostics.router)
 app.include_router(autonomous_web.router)
 
-dist = ROOT / "frontend" / "dist"
+dist = frontend_dir()
 if (dist / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=dist / "assets"), name="workspace-assets")
 

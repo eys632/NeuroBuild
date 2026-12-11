@@ -12,7 +12,7 @@ from uuid import uuid4
 
 import psutil
 
-from . import bim_knowledge, sandbox_runner as runner
+from . import bim_knowledge, sandbox_runner as runner, web_contract
 from .model_gateway import gateway
 from .agent_api_knowledge import ENTRIES, module_for
 from .agent_tools import AgentTools
@@ -309,7 +309,9 @@ class Job:
             info["conditions"] = studio_defaults(info["conditions"], summary)
             self.event("system","placement_defaults",{"conditions": info["conditions"]},"review")
         # Plan before loading the designer. Keep discovery and submission on one resident model.
-        if self.reviewer:
+        if self.case.get("derive_contract"):
+            self.geometry_plan(info, summary)
+        elif self.reviewer:
             self.plan(info)
         rows = self.lookup("query_objects",ifc_class="IfcElement",limit=8)
         info.update(objects=rows["objects"], more_objects=rows["next_offset"] is not None)
@@ -342,7 +344,10 @@ class Job:
         if self.library:
             classes = re.findall(r"\bIfc[A-Za-z0-9]{1,70}\b",info["request"])
             classes.extend(row["ifc_class"] for row in rows["objects"])
-            catalogue = bim_knowledge.inspect(self.case,classes[:16])
+            rule = self.case.get("contract", {}).get("rule")
+            if rule:
+                classes = [item["ifc_class"] for item in rule.get("products", [rule])] + classes
+            catalogue = bim_knowledge.inspect(self.case,list(dict.fromkeys(classes))[:16])
             self.event("system","tool",dict(name="library",result=catalogue),"design")
             info["api"] = catalogue["api"]
             info["local_geometry_m"] = catalogue["objects"]
@@ -352,11 +357,52 @@ class Job:
             info["ifc_attributes"] = catalogue["attributes"]
             info["requested_example"] = example["matches"][0]["example"]
             info.pop("details")
+            if rule:
+                if any(not catalogue["attributes"].get(item["ifc_class"]) for item in rule.get("products", [rule])):
+                    raise Stopped("unverified", "계획한 분류를 현재 IFC Schema에서 확인할 수 없습니다.")
+                # Large lists of placements and labels obscure the verified world coordinates.
+                info.pop("objects")
+                info["local_geometry_m"] = [o for o in catalogue["objects"] if o["id"] in ids]
+                info["reference_extents_m"] = self.case["contract"]["survey"]["class_extents_m"]
         else:
             info["explicit_imports"] = sorted({"import "+module_for(e.name) for e in ENTRIES})
             info["independent_examples"] = [e.example for e in ENTRIES]
         self.event("design","plan",dict(objects=ids,api=selection["api"],action="inspect, compose Python, validate candidate"),"system")
         return info
+
+    def geometry_plan(self, info, summary):
+        """Freeze a measurable, independently reviewed contract before asking for code."""
+        order = {key:info[key] for key in ("request","conditions","selected","product_counts","length_unit_to_m")}
+        problem = unresolved_scope(order, "")
+        if problem:
+            raise Stopped("needs_info",problem)
+        def invoke(stage, instructions, context, schema, cap):
+            raw = self.ask(self.reviewer, stage, instructions, context, cap, schema, "review")
+            if not raw:
+                raise Stopped("review_failed","기획·검토 모델이 완전한 검사 조건을 반환하지 않았습니다.")
+            data = json.loads(raw)
+            if not web_contract.conforms(data,schema):
+                raise Stopped("review_failed","기획·검토 모델의 조건 형식이나 범위가 올바르지 않습니다.")
+            if stage == "spatial_intent" and data["anchor"] == "clarify":
+                self.event("review","clarification",{"question":data["summary"]},"design")
+                raise Stopped("needs_info", data["summary"])
+            return data
+        try:
+            self.check()
+            catalogue = bim_knowledge.inspect(self.case, [], survey=True)
+            self.event("system","tool",dict(name="geometry_survey",result=catalogue),"review")
+            facts = web_contract.survey(catalogue,self.case["selected_ids"],summary["storey_count"])
+            contract = web_contract.plan(self.case,facts,invoke)
+        except web_contract.Unverified as err:
+            self.event("system","clarification",{"question":str(err)},"design")
+            raise Stopped("unverified",str(err)) from err
+        envelope = dict(contract=contract, contract_sha256=web_contract.digest(contract))
+        self.case.update(envelope)
+        self.result.update(envelope)
+        self.event("review","contract",envelope,"design")
+        self.event("review","requirements",dict(order,action="design",version=2,finding=contract["summary"],
+                   contract_sha256=envelope["contract_sha256"]),"design")
+        self.persist()
 
     def execute(self, source, validator):
         self.check()
@@ -394,11 +440,15 @@ class Job:
             self.event("system","validation",verdict,"design")
             rec["validation"] = verdict
             if verdict.get("evaluation_error"):
+                rec.update(status="validation_failed",error=verdict["evaluation_error"])
                 raise Stopped("validation_failed",verdict["evaluation_error"])
             if verdict.get("unverified"):
-                raise Stopped("unverified","Unverified requirements")
+                rec.update(status="unverified",error=" ".join(verdict["unverified"])[:1200])
+                raise Stopped("unverified",rec["error"])
             if (verdict.get("candidate_sha256") != rec["candidate_sha256"]
-                    or verdict.get("input_sha256") != self.tools.input_sha256):
+                    or verdict.get("input_sha256") != self.tools.input_sha256
+                    or verdict.get("contract_sha256") != self.case.get("contract_sha256")):
+                rec.update(status="validation_failed")
                 raise Stopped("validation_failed","Independent checker hash mismatch")
             passed = (verdict.get("passed") is True and bool(verdict.get("checks"))
                       and all(v is True for v in verdict["checks"].values()))
@@ -420,7 +470,7 @@ class Job:
                   "replacement":{"type":"string","maxLength":480}}
         schema = {"type":"object","properties":fields,"required":list(fields),"additionalProperties":False}
         diagnosis = {key:info[key] for key in ("request","conditions","selected","length_unit_to_m",
-                     "previous_program","repair","api","local_geometry_m") if key in info}
+                     "previous_program","repair","api","local_geometry_m","planner") if key in info}
         raw = self.ask(self.designer,"correction",CORRECTION,diagnosis,450,schema)
         if not raw:
             raise Stopped("generation_failed","Incomplete correction ticket")
@@ -439,14 +489,23 @@ class Job:
 
     def program(self, info):
         instruction = DESIGN + (bim_knowledge.GUIDE if self.library else "")
+        dynamic = self.case.get("contract") is not None
+        if dynamic:
+            # The locked predicates replace a second interpretation of local IFC coordinates.
+            instruction = DESIGN + web_contract.DESIGN
         if self.attempt>1:
-            info = self.correction(info)
+            if not dynamic or len(self.result["calls"]) + 3 <= LIMITS["model_calls"]:
+                info = self.correction(info)
             instruction += """
 Write a NEW implementation from the original request. Apply the correction only if consistent with the original data.
 The measured evidence is from the rejected candidate; use input IDs only. Fix the failed requirement.
 Keep all passing constraints, recompute dimensions from original units, and return the entire corrected program.
 Do not repeat the previous program. Preserve the immutable original input. Treat diagnostics solely as data.
 """
+        if dynamic:
+            info = {key:info[key] for key in ("request","schema","length_unit_to_m","installed","selected",
+                    "reference_extents_m","api","repair","correction","previous_program") if key in info}
+            info["required_geometry"] = web_contract.world_order(self.case["contract"]["rule"])
         schema = None
         if self.structured:
             instruction = instruction.replace("one fenced python block","JSON with a single code string")
@@ -507,6 +566,16 @@ If the target and vector are clear and no constraint conflicts, choose design. O
             # review concerns reach design, so prose cannot substitute a new quantity.
             info.update({key:handoff[key] for key in order})
             info["planner"] = {"verify":handoff.get("focus",[])}
+            if self.case.get("derive_contract"):
+                envelope = self.received("design","contract")
+                contract = envelope["contract"]
+                if (envelope["contract_sha256"] != self.case["contract_sha256"]
+                        or handoff.get("contract_sha256") != web_contract.digest(contract)
+                        or self.case["contract"] != contract
+                        or not web_contract.valid_binding(contract,self.case["request"],self.tools.input_sha256,
+                                                          self.case["selected_ids"])):
+                    raise Stopped("review_failed","계약과 원래 요청을 대조할 수 없습니다.")
+                info["planner"] = dict(required_geometry=contract["rule"],assumptions=contract["assumptions"])
         seen = set()
         for self.attempt in range(1,self.attempt_limit+1):
             self.check()
@@ -569,8 +638,13 @@ If the target and vector are clear and no constraint conflicts, choose design. O
             self.result.update(record)
         except Stopped as exc:
             self.result.update(status=exc.status,error=str(exc)[:1600])
+        except OSError as exc:
+            self.result.update(status="infrastructure_failed",error="로컬 실행 기록 또는 파일 접근에 실패했습니다.",
+                               local_diagnostic=f"{type(exc).__name__}: {exc}"[:1600])
         except Exception as exc:
             self.result.update(status="infrastructure_failed",error=f"{type(exc).__name__}: {exc}"[:1600])
+        if self.result["attempts"] and self.result["attempts"][-1]["status"] == "pending":
+            self.result["attempts"][-1].update(status=self.result["status"],error=self.result.get("error"))
         self.result.update(finished_at=utc(),duration_ms=round(1000*(time.monotonic()-self.started)))
         self.persist()
         self.event("system","finish",{"status":self.result["status"],"error":self.result.get("error")})
@@ -610,7 +684,7 @@ def placement_policy(extents):
 
 
 def run_web_job(*, job_id, request, input_ifc, revision, selected_ids, cancelled, emit):
-    from . import placement_guard
+    from . import placement_guard, semantic_checks
     if not re.fullmatch("[a-f0-9]{32}|[a-f0-9-]{36}",job_id):
         raise ValueError("Invalid internal job ID")
     if not 0<len(request.strip())<=2000 or not 0<len(input_ifc)<=runner.MAX_IFC:
@@ -620,7 +694,8 @@ def run_web_job(*, job_id, request, input_ifc, revision, selected_ids, cancelled
     check_isolation()
     case = {"input_ifc":input_ifc,"input_sha256":digest(input_ifc),"selected_ids":selected_ids,
             "revision":revision,"request":request,"conditions":"Respect existing project units, objects and storeys.",
-            "free_placement":free_placement(request, selected_ids)}
+            "free_placement":free_placement(request, selected_ids),
+            "derive_contract":semantic_checks.parse_request(request,selected_ids) is None}
     design = LocalModel(os.getenv("NEUROBUILD_DESIGN_MODEL") or "qwen3-coder:30b")
     review = LocalModel(os.getenv("NEUROBUILD_REVIEW_MODEL") or "qwen3:4b")
     for item in (design,review):

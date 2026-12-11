@@ -9,6 +9,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def frontend_dir() -> Path:
+    """Keep the active studio's static files intact during side-by-side evaluation."""
+    if os.environ.get("NEUROBUILD_REVIEW_BUILD") == "1":
+        return ROOT / "runtime/web-reassessment/frontend-dist"
+    return ROOT / "frontend/dist"
+
+
 def runtime_dir() -> Path:
     path = ROOT / os.environ.get("NEUROBUILD_RUNTIME_DIR", "runtime")
     path.mkdir(parents=True, exist_ok=True)

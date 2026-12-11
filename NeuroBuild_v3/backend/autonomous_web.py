@@ -205,6 +205,8 @@ def decorate(db, jobs: list[dict], token: str | None):
         a.base_sha256,a.direct_move,c.id,c.status,
         c.expires_at,c.sha256,c.checks,c.changes,c.versions,c.approved_revision,
         j.base_revision,p.revision AS head,
+        (SELECT e.payload FROM agent_events e WHERE e.job_id=j.id AND e.kind='contract'
+         ORDER BY e.id LIMIT 1) AS contract_event,
         (SELECT e.payload FROM agent_events e WHERE e.job_id=j.id
          AND e.kind IN ('verdict','finish') ORDER BY e.id DESC LIMIT 1) AS last_result
         FROM jobs j JOIN projects p ON p.id=j.project_id
@@ -221,7 +223,16 @@ def decorate(db, jobs: list[dict], token: str | None):
         if row["base_sha256"]:
             job.update(mode="agent", direct_move=bool(row["direct_move"]))
             if authorized and row["last_result"]:
-                job["agent_result_status"] = json.loads(row["last_result"]).get("status")
+                try:
+                    job["agent_result_status"] = json.loads(row["last_result"]).get("status")
+                except (AttributeError, TypeError, ValueError, RecursionError):
+                    job["agent_result_status"] = "unverified"
+            if authorized and row["contract_event"]:
+                try:
+                    event = json.loads(row["contract_event"])
+                    job["contract"] = _public_contract(event["contract"], event["contract_sha256"])
+                except (AttributeError, TypeError, KeyError, ValueError, RecursionError, OverflowError):
+                    job["contract"] = None
         if not authorized:
             job.update(prompt="다른 브라우저의 작업", session_id=None, selected_object_id=None, error=None, command=None)
         elif row["id"]:
@@ -414,6 +425,7 @@ def _emit(job_id, event):
               "validation": "독립 검증", "review": "설계 검토", "plan": "작업 계획", "requirements": "요구사항",
               "evidence": "검토 근거", "repair_request": "수정 요청", "finish": "처리 결과", "request": "작업 요청",
               "correction": "측정값과 수정 사항", "diagnostic_reference": "관련 API 설명", "clarification": "추가 확인",
+              "contract": "작업 조건과 검증 기준",
               "placement_defaults": "작업실 배치 기준"}
     workflows.record(job_id, role, event.get("recipient", "system"), kind, labels.get(kind, kind), payload=data,
                      proposal_version=event.get("attempt"), role=role if role != "system" else None,
@@ -455,13 +467,21 @@ def execute(job):
             raise HTTPException(503, "모델 및 VM 준비를 확인하세요. Ollama 설치 목록과 격리 회귀 기록이 필요합니다.") from exc
     workflows.ensure_running(job["id"])
     verdict = result.get("validation") or {}
-    workflows.record(job["id"], "system", "user", "verdict", "후보 판정",
-                     payload={"status": result.get("status"), "validation": verdict,
-                              "candidate_sha256": result.get("candidate_sha256")})
-    if result.get("status") != "passed":
-        detail = result.get("error") or f"요구사항 검증 미통과 ({result.get('status')})"
-        raise HTTPException(422, str(detail)[:2048])
-    publish(job, result)
+    record = {"status": result.get("status"), "validation": verdict,
+              "candidate_sha256": result.get("candidate_sha256")}
+    if "contract" in result or "contract_sha256" in result:
+        record.update(contract=result.get("contract"), contract_sha256=result.get("contract_sha256"))
+    try:
+        if result.get("status") != "passed":
+            detail = result.get("error") or f"요구사항 검증 미통과 ({result.get('status')})"
+            raise HTTPException(422, str(detail)[:2048])
+        publish(job, result, record)
+    except HTTPException as exc:
+        if record["status"] == "passed":
+            record["status"] = "unverified"
+        workflows.record(job["id"], "system", "user", "verdict", "후보 판정",
+                         payload={**record, "error": str(exc.detail)[:2048]})
+        raise
 
 
 def _successful_verdict(verdict, base_sha, candidate_sha):
@@ -476,32 +496,118 @@ def _placement_digest():
     return digest(Path(__file__).with_name("placement_guard.py").read_bytes())
 
 
-def _placement_valid(prompt, verdict, versions):
-    """Require current independent placement evidence for any free addition."""
-    from .semantic_checks import parse_request
+def _placement_valid(rule, selected, verdict, versions, *, contracted):
+    """Check the exact selection and current placement proof for every model-generated change."""
+    from . import placement_guard
 
     measurements = verdict.get("measurements")
     if not isinstance(measurements, dict):
         return False
-    rule = parse_request(prompt) or {}
     check = "free_placement_has_clear_world_bounds"
-    if (rule.get("action") != "add" and "new_objects" not in measurements
-            and "new_element_count" not in measurements and check not in verdict["checks"]
-            and "placement_sha256" not in verdict and "placement" not in versions):
-        return True
+    if rule is None:  # The separate, trusted direct-move workflow has no agent placement policy.
+        return ("new_objects" not in measurements and "new_element_count" not in measurements
+                and check not in verdict["checks"] and "placement_sha256" not in verdict and "placement" not in versions)
     try:
         expected = _placement_digest()
     except OSError:
         return False
-    added = measurements.get("new_objects")
-    return (isinstance(added, list) and bool(added)
-            and measurements.get("new_element_count") == len(added)
-            and measurements.get("overlapping_bounds_m") == []
+    if rule.get("action") == "transform":
+        changes = measurements.get("changes")
+        if (not isinstance(changes, list) or len(changes) != 1 or not isinstance(changes[0], dict)
+                or [changes[0].get("guid")] != selected
+                or "new_objects" in measurements or "new_element_count" in measurements):
+            return False
+    elif rule.get("action") == "add":
+        added = measurements.get("new_objects")
+        if (not isinstance(added, list) or len(added) != len(rule["products"])
+                or measurements.get("new_element_count") != len(added)
+                or not contracted and not placement_guard.storey_evidence_valid(verdict)):
+            return False
+    else:
+        return False
+    return (measurements.get("overlapping_bounds_m") == []
             and verdict["checks"].get(check) is True
             and verdict.get("placement_sha256") == versions.get("placement") == expected)
 
 
-def publish(job, result):
+def _public_contract(contract, sha):
+    """Expose the public plan to its owner without returning the entire IFC evidence in every poll."""
+    from . import contract_validation, web_contract
+
+    summary, assumptions = contract["summary"], contract["assumptions"]
+    if (not isinstance(summary, str) or not summary.strip() or not isinstance(assumptions, list)
+            or not all(isinstance(note, str) and note.strip() for note in assumptions)
+            or not isinstance(sha, str) or not re.fullmatch(r"[a-f0-9]{64}", sha)
+            or not contract_validation.valid_rule(contract["rule"], contract["selected_ids"])
+            or web_contract.digest(contract) != sha):
+        raise ValueError("Malformed public contract")
+    return {"summary": summary, "assumptions": assumptions, "sha256": sha, "rule": contract["rule"]}
+
+
+def _contract_evidence(rule, selected, verdict):
+    from . import contract_validation
+
+    if (verdict["rule_sha256"] != contract_validation.rule_digest(rule, selected)
+            or not contract_validation.required_checks(rule).issubset(verdict["checks"])):
+        return False
+    measurements = verdict["measurements"]
+    if rule["action"] == "transform":
+        changes = measurements["changes"]
+        return ([item["guid"] for item in changes] == selected
+                and changes[0]["ifc_class"] == rule["ifc_class"]
+                and {"translation_m", "orientation"} <= changes[0].keys())
+    added, products = measurements["new_objects"], rule["products"]
+    return (len(added) == len(products) == len({item["guid"] for item in added})
+            and {item["product_index"] for item in added} == set(range(len(products)))
+            and all(item["ifc_class"] == products[item["product_index"]]["ifc_class"]
+                    and contract_validation.GUID.fullmatch(item["guid"])
+                    and {"size_m", "min_m", "centroid_m", "volume_m3"} <= item.keys() for item in added))
+
+
+def _check_submission(db, job_id, record, versions, status_code):
+    """Bind the original pre-code plan to the checker evidence and the stored approval version."""
+    from . import semantic_checks
+
+    job = db.execute("""SELECT j.prompt,j.selected_object_id,a.direct_move,a.base_sha256
+        FROM jobs j JOIN ifc_jobs a ON a.job_id=j.id WHERE j.id=?""", (job_id,)).fetchone()
+    plans = db.execute("""SELECT id,payload FROM agent_events WHERE job_id=? AND kind='contract'
+        ORDER BY id LIMIT 2""", (job_id,)).fetchall()
+    selected = [job["selected_object_id"]] if job["selected_object_id"] else []
+    verdict = record["validation"]
+    contract = record.get("contract")
+    rule = None
+    try:
+        if (plans or "contract" in record or "contract_sha256" in record
+                or "contract_sha256" in verdict or "contract" in versions):
+            from . import contract_validation, web_contract
+
+            code = db.execute("SELECT MIN(id) FROM agent_events WHERE job_id=? AND kind='code'", (job_id,)).fetchone()[0]
+            if job["direct_move"] or len(plans) != 1 or code is None or plans[0]["id"] >= code:
+                raise ValueError("Missing or late contract")
+            event = json.loads(plans[0]["payload"])
+            sha = web_contract.digest(contract)
+            _public_contract(contract, sha)
+            if (contract["version"] != 1
+                    or not web_contract.valid_binding(contract, job["prompt"], job["base_sha256"], selected)
+                    or web_contract.digest(event["contract"]) != sha or event["contract_sha256"] != sha
+                    or record["contract_sha256"] != sha or verdict["contract_sha256"] != sha
+                    or versions["contract"] != sha or verdict["checker_sha256"] != contract_validation.checker_digest()):
+                raise ValueError("Contract or checker mismatch")
+            rule = contract["rule"]
+            if not _contract_evidence(rule, selected, verdict):
+                raise ValueError("Incomplete independent evidence")
+        elif not job["direct_move"]:
+            rule = semantic_checks.parse_request(job["prompt"], selected)
+            if not rule or verdict["checker_sha256"] != semantic_checks.checker_digest():
+                raise ValueError("Unverified free-form request")
+    except (AttributeError, TypeError, KeyError, ValueError, OSError, RecursionError, OverflowError, IndexError) as exc:
+        raise HTTPException(status_code, "요청·선택 객체·설계 조건과 독립 검사 근거가 일치하지 않습니다. "
+                            "기준 도면과 조건을 확인하고 새 후보를 요청하세요.") from exc
+    if not _placement_valid(rule, selected, verdict, versions, contracted=contract is not None):
+        raise HTTPException(status_code, "배치 검사 결과 또는 검사기 버전을 확인할 수 없습니다. 새 후보를 요청하세요.")
+
+
+def publish(job, result, record):
     from . import workflows
 
     verdict = result["validation"]
@@ -520,8 +626,8 @@ def publish(job, result):
                 "converter": digest(Path(runner.__file__).read_bytes())}
     if "placement_sha256" in verdict:
         versions["placement"] = verdict["placement_sha256"]
-    if not _placement_valid(job["prompt"], verdict, versions):
-        raise HTTPException(422, "새 객체의 배치 검사 결과 또는 검사기 버전을 확인할 수 없습니다.")
+    if "contract_sha256" in record:
+        versions["contract"] = record["contract_sha256"]
     candidate_id = uuid4().hex
     expires = (datetime.now(timezone.utc) + TTL).isoformat(timespec="milliseconds")
     with connect() as db:
@@ -532,6 +638,8 @@ def publish(job, result):
         require_bound_scene(head)
         if head["revision"] != job["base_revision"] or head["ifc_sha256"] != job["base_sha256"]:
             raise HTTPException(409, workflows.STALE_REVISION)
+        _check_submission(db, job["id"], record, versions, 422)
+        workflows.add_event(db, job["id"], "system", "user", "verdict", "후보 판정", payload=record)
         db.execute("""INSERT INTO ifc_candidates
             (id,job_id,status,created_at,expires_at,sha256,scene_sha256,runner_id,checker_id,checks,changes,versions)
             VALUES (?,?,'pending',?,?,?,?,?,?,?,?,?)""",
@@ -551,6 +659,7 @@ class Decision(BaseModel):
     project_id: str = Field(min_length=1, max_length=80)
     base_revision: int = Field(ge=1)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    contract_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 def _candidate(db, candidate_id, token, decision=None, *, approving=False):
@@ -575,8 +684,6 @@ def _candidate(db, candidate_id, token, decision=None, *, approving=False):
                ORDER BY id""", (row["job_id"],))}
         verdict = events["verdict"]["validation"]
         binding = events["completed"]
-        if approving and not _placement_valid(row["prompt"], verdict, binding["versions"]):
-            raise HTTPException(409, "새 객체의 배치 검사가 없거나 검사기 버전이 다릅니다. 새 후보를 요청하세요.")
         if (events["verdict"]["status"] != "passed"
                 or events["verdict"]["candidate_sha256"] != row["sha256"]
                 or not _successful_verdict(verdict, row["base_sha256"], row["sha256"])
@@ -588,6 +695,10 @@ def _candidate(db, candidate_id, token, decision=None, *, approving=False):
                 or any(binding[k] != row[k] for k in ("sha256", "scene_sha256", "runner_id", "checker_id",
                                                        "project_id", "base_revision", "expires_at"))):
             raise ValueError("Candidate and event data differ")
+        if state == "pending" and (approving or decision is None):
+            _check_submission(db, row["job_id"], events["verdict"], binding["versions"], 409)
+            if approving and decision.contract_sha256 != binding["versions"].get("contract"):
+                raise HTTPException(409, "미리보기에서 확인한 설계 조건의 해시가 다릅니다.")
     except (ValueError, KeyError, AttributeError, TypeError) as exc:
         raise HTTPException(409, "후보와 저장된 독립 판정 기록이 일치하지 않습니다.") from exc
     return row
@@ -602,7 +713,8 @@ def _bound(row):
             raise ValueError("Hash mismatch")
     except (ValueError, RuntimeError, OSError) as exc:
         raise HTTPException(409, "검증된 원본 후보 또는 메시가 변경되었거나 없습니다.") from exc
-    snapshot.update(description=row["prompt"][:200], ifc_sha256=row["sha256"])
+    snapshot.update(description=row["prompt"][:200], ifc_sha256=row["sha256"],
+                    contract_sha256=json.loads(row["versions"]).get("contract"))
     return snapshot, content
 
 

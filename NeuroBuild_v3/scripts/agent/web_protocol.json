@@ -1,0 +1,17 @@
+{
+  "revision": "demo@1",
+  "sha256": "209bd0c79ed2e4aec3fb740360a2efe48712e7d2400b4e52b40c9f18e3b6d227",
+  "model": "qwen3-coder:30b",
+  "tolerance_m": 0.01,
+  "cases": {
+    "R1": {"request":"지붕을 덮어줘. 옆 벽면에 딱 맞게 덮어줘. 벽면보다 튀어나오지 않게 말이야.", "selected":null, "check":"bounds", "ifc_class":"IfcRoof", "bounds":[-6,-4,6,4], "bottom":2.8},
+    "R2": {"request":"지붕을 덮어줘.", "selected":null, "check":"bounds", "ifc_class":"IfcRoof", "bounds":[-6,-4,6,4], "bottom":2.8},
+    "R3": {"request":"건물에 지붕을 추가해줘.", "selected":null, "check":"bounds", "ifc_class":"IfcRoof", "bounds":[-6,-4,6,4], "bottom":2.8},
+    "P1": {"request":"실내 바닥 위에 밑변 1m, 높이 0.8m인 이등변삼각형을 바닥면으로 하고 수직 높이가 0.6m인 삼각기둥 모양 가구 하나를 놓아줘.", "selected":null, "check":"triangle", "size":[1,0.8,0.6]},
+    "P2": {"request":"실내에 가로 1.2m, 세로 0.6m, 높이 0.75m인 책상 세 개를 X축 방향 한 줄로, 책상 사이 빈 간격이 0.5m씩 되게 놓아줘.", "selected":null, "check":"row", "size":[1.2,0.6,0.75], "count":3, "gap":0.5},
+    "P3": {"request":"선택한 작업 테이블을 지금 위치에서 서쪽으로 60cm 옮겨 줘.", "selected":"1CshG1weXKKfhlnIg1027F", "check":"move", "delta":[-0.6,0,0]},
+    "P4": {"request":"선택한 가구를 X축 방향으로 0.5m 이동해줘.", "selected":"1CshG1weXKKfhlnIg1027F", "check":"move", "delta":[0.5,0,0]},
+    "P5": {"request":"실내 바닥에 폭 1.2m, 깊이 0.45m, 높이 1.8m인 수납장 한 개와 폭 0.45m, 깊이 0.45m, 높이 0.85m인 의자 한 개를 서로 겹치지 않게 놓아줘.", "selected":null, "check":"mixed", "sizes":[[1.2,0.45,1.8],[0.45,0.45,0.85]]},
+    "P6": {"request":"선택한 실내 칸막이를 동쪽으로 30cm 이동해줘.", "selected":"2aOt08bljK0gEvWQKvUK5m", "check":"move", "delta":[0.3,0,0]}
+  }
+}

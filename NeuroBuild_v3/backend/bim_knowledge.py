@@ -22,15 +22,22 @@ api = {key:str(inspect.signature(val))+" "+str(inspect.getdoc(val) or val.__init
        for key,val in members.items()}
 objects = []
 scene_corners = []
-for obj in model.by_type("IfcElement")[:12]:
+elements = model.by_type("IfcElement")
+for obj in elements[:max_elements]:
     if not obj.Representation:
         continue
     low, high = scene.bounds(obj)
     corners = np.array([[x,y,z,1.] for x in [low[0],high[0]] for y in [low[1],high[1]] for z in [low[2],high[2]]])
-    scene_corners.extend((corners @ scene.world(obj).T)[:, :3])
+    if survey:
+        start, end = scene.bounds(obj, world=True)
+        scene_corners.extend((start, end))
+    else:
+        scene_corners.extend((corners @ scene.world(obj).T)[:, :3])
     objects.append({"id":obj.GlobalId, "type":obj.is_a(), "local_min":low.round(6).tolist(),
         "local_max":high.round(6).tolist(), "world":scene.world(obj).round(7).tolist(),
         "openings":len(getattr(obj,"HasOpenings",()))})
+    if survey:
+        objects[-1].update(world_min=start.round(6).tolist(),world_max=end.round(6).tolist())
 schema = ifcopenshell.ifcopenshell_wrapper.schema_by_name(model.schema)
 entities = {}
 for key in requested:
@@ -43,27 +50,36 @@ extent = None
 if scene_corners:
     extent = dict(world_min=np.min(scene_corners,axis=0).round(6).tolist(),
                   world_max=np.max(scene_corners,axis=0).round(6).tolist(),
-                  partial=len(model.by_type("IfcElement")) > 12)
-print(json.dumps({"api":api,"objects":objects,"attributes":entities,"version":ifcopenshell.version,
-                 "aggregate_bounds_m":extent},
-                 allow_nan=False,separators=(",",":")))
+                  partial=len(elements) > max_elements or (survey and len(objects)!=len(elements)))
+catalogue = {"api":api,"objects":objects,"attributes":entities,"version":ifcopenshell.version,
+             "aggregate_bounds_m":extent}
+if survey:
+    def concrete(decl):
+        if not decl.is_abstract():
+            yield decl.name()
+        for child in decl.subtypes():
+            yield from concrete(child)
+    catalogue["occurrences"] = sorted(concrete(schema.declaration_by_name("IfcElement")))
+print(json.dumps(catalogue, allow_nan=False,separators=(",",":")))
 Path("/work/candidate.ifc").write_bytes(data)
 '''
 
 
-def inspect(case, classes):
+def inspect(case, classes, *, survey=False):
     import re
     names = sorted(set(classes))
     if len(names)>16 or not all(re.fullmatch("Ifc[A-Za-z0-9]{1,70}", s) for s in names):
         raise ValueError("Invalid introspection scope")
-    source = LIBRARY + "\nrequested = " + repr(names) + "\n" + PROBE
+    limit = 48 if survey else 12
+    source = (LIBRARY + "\nrequested = " + repr(names) +
+              f"\nsurvey = {survey!r}\nmax_elements = {limit}\n" + PROBE)
     run = sandbox.run_code(source,case["input_ifc"])
-    if run["status"] != "succeeded":
+    if run["status"] != "succeeded" or run["verification"]["status"] != "passed":
         raise RuntimeError((run["stderr"] or run["error"] or run["status"])[-700:])
     if sandbox.read_artifact(run["job_id"],"candidate.ifc") != case["input_ifc"]:
         raise ValueError("Guest catalogue did not preserve input")
     data = json.loads(run["stdout"])
-    if (data.get("version")!="0.8.4" or len(data["objects"])>12 or set(data["attributes"])!=set(names)
+    if (data.get("version")!="0.8.4" or len(data["objects"])>limit or set(data["attributes"])!=set(names)
             or not all(isinstance(v,str) and len(v)<480 for v in data["api"].values())):
         raise ValueError("Malformed guest reference")
     return dict(data,probe=run["job_id"],library_sha256=LIBRARY_HASH)

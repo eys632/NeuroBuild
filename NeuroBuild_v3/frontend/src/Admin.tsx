@@ -10,6 +10,7 @@ import type { AgentEvent, AgentStatus, Job, JobStatus, Monitoring, Operations, R
 import { usePoll } from './hooks';
 import SandboxDiagnostics from './SandboxDiagnostics';
 import AgentDiagnostics from './AgentDiagnostics';
+import { ContractBrief, JobGuidance } from './JobEvidence';
 
 const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
 const sessionStatuses: JobStatus[] = ['running', 'queued', 'completed', 'failed', 'cancelled'];
@@ -22,7 +23,7 @@ const eventNames: Record<string, string> = {
   plan: '작업 계획', finish: '실행 결과', verdict: '후보 판정', approval: '승인', rejection: '거절',
   approved: '승인', rejected: '거절', clarification: '추가 정보 필요', evidence: '검토 근거',
   repair_request: '수정 요청', replay: '기존 제출 재검사', direct_move: '직접 이동',
-  diagnostic_reference: '오류 관련 API 안내',
+  diagnostic_reference: '오류 관련 API 안내', contract: '설계 조건', placement_defaults: '배치 기준',
 };
 
 function actor(label?: string | null) {
@@ -39,12 +40,31 @@ function bytes(value: number | null | undefined) {
 }
 
 function status(value: JobStatus, job?: Job) {
-  return <span className={`status-chip status-${value}`}>{job ? jobLabel(job) : statuses[value]}</span>;
+  const tone = value === 'failed' && job?.agent_result_status === 'needs_info' ? 'queued' : value;
+  return <span className={`status-chip status-${tone}`}>{job ? jobLabel(job) : statuses[value]}</span>;
 }
 
 function mode(job: Job) {
   return <span className="quiet-tag">{job.direct_move ? '직접 편집' : job.mode === 'agent' ? 'IFC 에이전트' :
     job.mode === 'demo' ? 'DEMO' : '기존 LLM'}</span>;
+}
+
+const checkNames: Record<string, string> = {
+  free_placement_has_clear_world_bounds: '기존 객체와 배치 범위 겹침', new_envelopes_do_not_overlap: '새 객체 간 배치 범위 겹침',
+  changed_bytes: 'IFC 변경 여부', schema_preserved: '스키마 유지', units_preserved: '단위 유지',
+  exact_new_element_count: '생성 수량', assigned_to_requested_storey: '층 배정',
+  all_prior_rooted_objects_preserved: '기존 객체 보존', new_rooted_entities_are_in_scope: '변경 범위',
+  one_to_one_class_dimension_shape_position_match: '조건별 객체 대응',
+  selection: '선택 객체', same_all_identifiers: '객체 ID 유지',
+  selected_0_class: '선택 객체 종류', selected_0_world_translation: '이동량', selected_0_world_orientation: '회전 방향',
+  selected_0_world_vertices: '이동 후 형상', attributes_and_other_objects_preserved: '다른 객체 및 속성 보존',
+  class: '객체 종류', size: '치수', min: '최소 좌표', centroid: '중심점', volume: '부피', prism: '단면 형상',
+  name: '이름', footprint: '평면 범위', above: '기준 높이', inside: '내부 배치', support_bounds: '지지 범위',
+};
+
+function checkName(key: string) {
+  const part = /^product_(\d+)_(.+)$/.exec(key);
+  return part ? `객체 ${Number(part[1]) + 1} ${checkNames[part[2]] ?? part[2]}` : checkNames[key] ?? key;
 }
 
 function eventText(event: AgentEvent) {
@@ -61,7 +81,19 @@ function eventText(event: AgentEvent) {
   if (event.kind === 'model' && 'tokens_per_second' in data && typeof data.tokens_per_second === 'number')
     return measured(data.tokens_per_second, '토큰/초');
   if (event.kind === 'tool' && 'name' in data && typeof data.name === 'string') return data.name;
-  if (event.kind === 'validation' && 'passed' in data) return data.passed === true ? '검증 통과' : '검증 미통과';
+  if (event.kind === 'contract' && 'contract' in data && data.contract && typeof data.contract === 'object' &&
+    'summary' in data.contract && typeof data.contract.summary === 'string') return data.contract.summary;
+  if (event.kind === 'validation' && 'passed' in data) {
+    if (data.passed === true) return '검증 통과';
+    if ('unverified' in data && Array.isArray(data.unverified) && data.unverified.length)
+      return '미검증 · ' + data.unverified.join(' ');
+    if ('evaluation_error' in data && data.evaluation_error) return '검사 오류 · 상세 기록을 확인하세요.';
+    if ('checks' in data && data.checks && typeof data.checks === 'object') {
+      const failed = Object.entries(data.checks).filter(([, passed]) => passed !== true).map(([key]) => checkName(key));
+      if (failed.length) return '조건 미충족 · ' + failed.join(', ');
+    }
+    return '검증 미통과';
+  }
   if ('error' in data && typeof data.error === 'string' && data.error) return data.error;
   if ('status' in data && typeof data.status === 'string') {
     if (data.status === 'passed') return '독립 검사 통과';
@@ -128,7 +160,10 @@ export function CollaborationPage({ jobs, error, selectedId, onSelect }: Collabo
           <span className="muted">기준 Revision {job.base_revision} · {date(job.created_at)}</span>
           {job.candidate && <p>IFC {candidateStates[job.candidate.status]} · SHA-256 <code>{job.candidate.sha256}</code></p>}
           {job.mode === 'demo' && <p className="muted">고정 예제 시나리오입니다. 모델 호출 없이 요구 사항 전달과 검토를 재현합니다.</p>}
-          {job.error && <p className="feedback feedback-error" role="alert">{job.error}</p>}
+          {job.contract && <><ContractBrief plan={job.contract} />
+            <code className="object-id">설계 조건 SHA-256 {job.contract.sha256}</code></>}
+          <JobGuidance job={job} />
+          {job.error && <details className="event-details"><summary>상세 오류</summary><pre>{job.error}</pre></details>}
         </div>
         {seen.length > 0 ? <ol className="event-list">{seen.map(event => <TimelineEvent key={event.id} event={event} />)}</ol>
           : <div className="empty-state">협업 기록을 불러오는 중입니다.</div>}
@@ -142,9 +177,9 @@ function AgentCard({ role, job, configuredModel }: { role: Role; job?: Job; conf
   const ownEvents = job?.events.filter(event => event.role === role) ?? [];
   const model = ownEvents.find(event => event.model)?.model ?? (job?.mode === 'agent' ? null : configuredModel);
   const current = ownEvents.at(-1);
-  const latestResult = ownEvents.filter(event => ['requirements', 'proposal', 'review', 'revision_request', 'failed', 'code', 'submit_code', 'repair'].includes(event.kind)).at(-1);
+  const latestResult = ownEvents.filter(event => ['requirements', 'contract', 'proposal', 'review', 'revision_request', 'failed', 'code', 'submit_code', 'repair'].includes(event.kind)).at(-1);
   const latestIncoming = job?.events.filter(event => event.recipient === role &&
-    ['requirements', 'proposal', 'revision_request', 'repair_request', 'review', 'evidence'].includes(event.kind)).at(-1);
+    ['requirements', 'contract', 'proposal', 'revision_request', 'repair_request', 'review', 'evidence'].includes(event.kind)).at(-1);
   const pending = current?.kind === 'request' || current?.kind === 'demo_step';
   const phase: JobStatus = job && (pending || job.status === 'failed' || job.status === 'cancelled')
     ? job.status : current?.kind === 'failed' ? 'failed' : current ? 'completed' : 'queued';
@@ -154,8 +189,9 @@ function AgentCard({ role, job, configuredModel }: { role: Role; job?: Job; conf
 
   return <section className="panel agent-card">
     <PanelHeader icon={icon} title={roles[role]}>
-      <span className={`status-chip status-${phase}`}>{phase === 'failed' || phase === 'cancelled' ? '요청 ' + statuses[phase] :
-        current ? statuses[phase] : '대기'}</span>
+      {phase === 'failed' && job?.status === 'failed' ? status(phase, job) :
+        <span className={`status-chip status-${phase}`}>{phase === 'failed' || phase === 'cancelled' ? '요청 ' + statuses[phase] :
+          current ? statuses[phase] : '대기'}</span>}
     </PanelHeader>
     <dl className="agent-meta">
       <div><dt>연결 모델</dt><dd>{job?.mode === 'demo' ? 'DEMO 고정 시나리오' : model ?? '미설정'}</dd></div>
