@@ -1,5 +1,58 @@
 # NeuroBuild_v2 실행 기록
 
+## 2026-09-29 02:20~02:22 KST — 기존 사용자용 서비스 실시간 준비 확인
+
+- 첨부 요청에 따라 기능 확장/새 Phase/대규모 테스트 없이 현재 서비스를 점검했다. Git root `/home/eys632/NeuroBuild`, project `NeuroBuild_v2`, clean v2/a2497b39ae773a1f501b8775ab8a0edcf199483a. 현재 전역 AGENTS 부재, project 지침/상태/실행 script를 대조했다.
+- `internal.py status`와 `postgres.py status`: 기존 model/worker/api/privatePG 살아 있음. `internal.py start model worker api`: 세 서비스 모두 already running, 중복 생성 없음. `postgres.py start` 재사용, `demo_fixture.py` 두 기존 IFC 보존 응답.
+- `curl --noproxy '*' --fail --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}\n'`로8000 `/`와8003 `/health` 각각200. httpx trust_env=False로 JS/CSS200, 실제 private file 기반 로그인200, 운영 API ready/api/db/model와 running/worker를 확인했다. password/session은 메모리에서만 사용하고 출력하지 않았다. private 두 파일0600, frontend dist와 demo두파일 존재 확인.
+- `/v1/models`가 실제 loaded Qwen3-4B pinned cdbee75f… path/alias neurobuild-local/context4096을 반환했다. 설치 metadata Python3.12.14/vLLM0.29.0+cu129/Torch2.13.0+cu129 확인. 허용 GPU1만 조회 total32607MiB/free17027MiB/util0%; guard의 owned child PID170030 환경에서 CUDA_VISIBLE_DEVICES=1만 선택해 확인했고127.0.0.1 listeners를 대조했다. 다른 환경변수·타인 프로세스·GPU0은 조사하지 않았다.
+- 실제 사용자용8000/기존 DB schema/기존 Worker를 대상으로 synthetic smoke1건 실행. 기존 Acceptance의 개별 UI/helper를 재사용했으며 suite/run/fixture service management는 호출하지 않았다. Chromium software WebGL, 실제 private 로그인 → 기존 demo IFC upload → 실제4B 요청1건 → Target → 별도 Approval → 자동 Apply/Viewer → V0/V1 download까지 PASS. Analyze 요청부터 대상 review까지1.984s, Import/Analyze/Create/Apply/Viewer 총6Job succeeded. 원본 byte/비대상/rotation 보존과 target world+X1m 검증. Screenshot도 시각 확인했다.
+- 남긴 synthetic project `9423d8d0-a0e8-4c88-aa1e-14ac7932110b` / `사용 준비 확인 20260928T172133Z-792f958a`, V0 eba75a98-bf38-434c-81cd-30b83a8f3b1e, V1 dd32e88c-fd95-42af-8238-c6f7081049a3. 사용자가 V0를 브라우저로 내려받고 새 project에서 직접 시험할 수 있다. 과거 사용자 데이터 수정/삭제 없음.
+- 증거는 ignored `var/user-session-check/20260928T172133Z-792f958a/report.json`과 `user-session.png`. 실제 PC의 SSH forwarding/browser 조작을 대신 수행했다고 주장하지 않는다. 테스트 브라우저만 닫고 사용자용 서버4개는 유지했다. 새 code/package/runtime/GPU/model 변경은 없으며 전체468/12suite 반복 없음.
+- 기존 사용자 안내 `docs/internal_mvp_runbook.md`에 실제 시작/상태/curl/GPU1 확인/포워딩·로그인/PC샘플다운로드/단계별 성공 조건/종료/재부팅/장애 대응을 보완했다. 일상 사용에서 재설치/전체 평가를 요구하지 않는다. 종료 명령은 동일 코드의 이전 실측 경로이며 이번에는 직접 사용을 위해 서비스를 내리지 않았다. 문서만 검토·secret 검사·commit/push한다.
+
+## 2026-09-29 — 최종 구현 checkpoint 원격 확인
+
+- 전체 index2042개 secret 검사: findings0/errors0/missing0. `git diff --cached --check` PASS. 명시 stage28개는 source/test/config/lock 안내/문서/synthetic 요약만 포함했고 환경·weight·DB·IFC·secret·스크린샷·raw log는 제외했다.
+- `Verify the RTX renovation browser MVP and harden owned service lifecycle` → **44baba2a483ed9b1c340c529ee5ab432fcb5b202**. `git push origin v2` 성공(057f6af→44baba2), `git ls-remote --heads origin v2`와 local HEAD 일치, `git status --short --branch` clean 확인.
+- 최종468개/12case 검증 코드89파일과 증거9파일의 SHA256 일치, 변경 Markdown 상대링크 누락0 확인. 이후 변경은 완료 상태/commit 연결 문서와 evidence metadata뿐이며 코드·dependency·runtime 설정을 바꾸지 않는다. 동일 테스트를 재실행하지 않는다.
+- Phase11 완료 보고와 runbook을 사용자에게 전달하고 이 자율 범위를 종료한다. Public/Pilot/Product 확장이나 모델 비교를 자동으로 시작하지 않는다. 사용자 서비스는 실행 중이고 fixture 서비스0이며 상태 조회/종료는 runbook에 명시했다.
+
+## 2026-09-29 — 실제 브라우저 통합 완료와 최종 안정화
+
+- checkpoint `057f6af7b5bbc67a8eb94eaab522d1e99292f69f` 생성 후 `git push origin v2` 성공, `git ls-remote --heads origin v2` hash 일치 확인. 당시 전체 index2032개 secret scanner findings0/errors0. 이후 안정화 변경만 추가했다.
+- RTX 첫 startup의 SQLite/ICU ABI는 child-only LD_LIBRARY_PATH로 수정. 다음 FlashInfer sampler SM120 오류는 공식 VLLM_USE_FLASHINFER_SAMPLER=0으로 수정했다. 이후 model alias/API/EngineCore owned listener loopback와 실제 inference 확인. GPU0 미조회. 최초 client50초 timeout은 실패로 남겼고 원인은 확정하지 않았다. 별도 model 재시작 후 첫 READY2.322초 관측.
+- browser 첫 run95fb8653147e4e098e27d071ae4dbfa6는 basic을 통과한 뒤 Conda Python pidfd wrapper 부재로 restart/cleanup 실패. Linux pidfd syscall helper로 수정 후 해당 fixture API/Worker를 안전하게 종료했다. identity mismatch가 타인 PID를 signal하지 않는 단위 검증 추가.
+- 분리 browser suite basic677dff7eb436432b88bb3f4a0a84d6a5(4case), failures7a95ac28ffa74d45a69af2209e112144(7case), selection16c892ae309649be81ee1395877f9c56(1case) PASS. selection 직전 runeb17d77ab9bd4acd993d8b136d0e781c는 화면 poll 전에 click하여 FAIL; 실제 후보가 보일 때까지 기다리도록 harness만 수정했다. 실패 run/fixture 데이터 보존.
+- Proposal ID 추적 연결, owned process 종료, occupied model endpoint 거절,16MiB bounded log 추가. bounded log 통합 때 model dispatch mask 누락을 guard가 CUDA_MASK_MISMATCH로 GPU 실행 전 거절. explicit GPU1 mask와 재발 테스트 추가 후 fresh5sample resource gate로 정상 재시작했다. 기존 process/log/data는 삭제하지 않았다.
+- 최종 `CUDA_VISIBLE_DEVICES='' NEUROBUILD_TEST_DSN=<private socket DSN> .conda/bin/python -B -m unittest discover -s tests -q` → **468/468 PASS, skip0,17.560s**, `var/final-regression-v2.log`. 직전467PASS는 마지막 mask 테스트 전 기록이며 최종 결과로 대체한다. FastAPI TestClient의 httpx deprecation warning1은 통과와 별도로 기록한다.
+- `PATH=<project Node22>/bin:$PATH npm --prefix web run build` → TypeScript/Vite PASS,22modules, bundle875.58kB(크기 warning). 이미 설치한 backend/model 각각 pip check PASS, npm audit0. 동일 dependency 검사를 불필요하게 반복하지 않았다.
+- `CUDA_VISIBLE_DEVICES='' .conda/bin/python -B scripts/browser_acceptance.py --suite all` → **12/12 PASS**, run92daccdcb3cd4c11affcb51df133ae0b, KST00:11:19~00:12:41. 실제 model/Worker/PG/IFC/headless Chromium, software WebGL. 원본 download byte/checksum, world delta+X1m, 비대상/회전 보존, revision/GLB mapping, 승인 분리, stale/duplicate/restart/failure/reject 검증. Rotated-Restart screenshot 시각 검토. `var/browser-final.log` 및 해당 run report/screenshots 보존.
+- 최종 인증된 실제 API 운영 snapshot: api/db/model ready, worker running, profile rtx5090/4B; free349967515648bytes 관측. 모든 `var/browser-acceptance/*/run/internal-services.json`의 owned PID/start ticks 확인 → active fixture 서비스0. 사용자용 API/Worker/model/private PG만 유지. 비밀번호·session값은 출력하지 않았다.
+- 공개 증거는 `evaluations/browser_mvp/final_verification.json`에 synthetic 결과와89개 코드/재현 파일 SHA256, 로컬 로그·스크린샷 checksum만 기록했다. 모델 guard snapshot은 aggregate peak15068MiB/min-free17027MiB 관측이며 모델 단독 상한을 주장하지 않는다. 실제 사용자 IFC/secret/raw 외부응답 미커밋.
+- Phase9/10/11와 실행/최종 보고 문서 정리. Architecture/security/cross-server 자체 review는 Phase11에 기록. A100 NOT_RUN, 모델 품질 NOT_HUMAN_VERIFIED, Product MVP/Pilot 미완료 유지. 최종 index/diff 검토와 normal commit/push/remote 확인을 다음 checkpoint로 남긴다.
+
+## 2026-09-28 — Durable/API/Viewer 구현 및 RTX runtime 복원
+
+- backend explicit Conda lock + hash pip lock + editable install 성공. `scripts/postgres.py init/start`로 이 checkout 소유 cluster를 생성했고 TCP 없이 private socket 사용. 초기 서비스/8000·8003·3000 조회에서 기존 project 서비스 없음.
+- baseline `CUDA_VISIBLE_DEVICES='' NEUROBUILD_TEST_DSN=<private socket DSN> .conda/bin/python -B -m unittest discover -s tests -q`: 444개,443 PASS/별도 model runtime 부재 probe1 skip.
+- migration002와 기존 Workflow repository buffer/Revision publication hook 연결. 단일 DB session advisory lock, 원자 claim, deadline 실패 rollback, 연결 상실 fencing, 영속 human responses/duplicate/stale/불변성 테스트 추가. 기존 migration001 내용은 보존했다.
+- API 통합4개, durable12개, GLB3개 추가. 중간 전체456개 실행은 model 환경 생성 직후 Torch 설치 전 probe1만 FAIL. 설치 후460/460 PASS, 이후 viewer/guard를 포함한463/463 PASS (`var/pre-browser-regression.log`,15.867s). Native GPU 미실행 상태의 regression이며 model quality는 증명하지 않는다.
+- 공식 vLLM0.29.0+cu129 wheel과 PyTorch cu129 index로 `.conda-vllm` 설치. Python3.12.14/Torch2.13.0+cu129/vLLM0.29 확인. pip report 중3개 누락 wheel hash는 pip download로 동일 artifact를 받아 산출; urllib 직접 요청403은 우회 인증 없이 pip의 정상 cached/download 경로로 해결. 195개 pinned public artifact lock 작성.
+- Qwen3-4B-Instruct-2507 revision cdbee75f17c01a7cc42f958dc650907174af0554의 기존 manifest12개 size/SHA256 일치. GPU0 접근/모델 후보 비교 없음.
+- Node22.20.0 공식 SHA256 확인 후 var/tools 설치, npm31개/감사 취약점0, TypeScript build 최초 CSS 선언 오류는 vite/client 타입 선언으로 해결. build 성공, 단일 Three bundle 크기 경고는 성능 최적화 backlog다.
+- `scripts/internal.py init/start model worker api`: private auth 파일 생성(값 미출력), API/Worker 기동. RTX guard GPU1 preflight5회 free32095MiB/util0%, safety margin6419MiB/예산25676MiB, 예상peak16000MiB. 첫 모델 시작은 시스템 libstdc++/Conda ICU ABI 충돌로 실패; model child 전용 LD_LIBRARY_PATH 설정 후 CUDA 숨긴 import 검증 PASS, fresh preflight로 재시작 중.
+- 현재 브라우저 acceptance와 GPU inference는 아직 PASS로 선언하지 않는다. 서비스 PID는 var/run/internal-services.json, 모델 상태는 var/reports/rtx-model.json, 원시 로그/인증/weight/DB는 Git ignored var 아래 유지한다.
+
+## 2026-09-28 — RTX5090 재개 및 checkout 차이 확인
+
+- 첨부 사용자 실행 지시를 읽고 Phase별 승인 대기 해제, 제품 내부 두 승인 유지, GPU1/loopback/원본 보존 경계를 확인했다.
+- 이전 `/home/eys632/NeuroBuild_v2`는 없음. 실제 project `/home/eys632/NeuroBuild/NeuroBuild_v2`, Git root 부모, clean `v2`와 원격 `9aff1f07442032b2bb2ef85ff2a4329750b34117` 일치. remote branch main/backup은 변경하지 않았다.
+- `git log --all`의 Phase7 문서/구현 경로 및 phase7/durable/vertical-slice 제목 조회 결과 없음. 현재 Workflow의 메모리 review와 `001_initial.sql`만 확인. 443개 과거 보고를 현재 테스트로 기재하지 않는다.
+- 프로젝트 Backend/model 환경과 var 미존재. 시스템 Python3.10.12, 기존 사용자 Anaconda25.11.1은 조회만 했다. 프로젝트 root 디스크 여유352GiB 확인. Backend dependency는 기존 lock에서 재현할 계획이며 base/시스템 설치는 하지 않는다.
+- 허용 GPU1만 조회: RTX5090 UUID GPU-04ad4b8d-cccd-4815-f53f-fadd5b33ad1b, total32607MiB/free32095MiB/util0%. 아직 모델 미기동이며 실제 시작 직전에 다시 점검한다. GPU0 미조회.
+- 기존 모델 후보 비교/평가를 반복하지 않는다. 4B pinned manifest와 기존 업무 검증 코드를 유지하며 필요한 실행 기반을 보완한다. 상세 진행은 STATUS 상단을 따른다.
+
 Timezone: Asia/Seoul (UTC+09:00). command/관측 결과/수정/실패를 기록하며 chain-of-thought와 인증 비밀은 저장하지 않는다. 분 단위 시각을 관측하지 않은 작업은 임의로 만들지 않는다.
 
 ## 2026-09-19 — 기존 Phase 0 검증과 Git author blocker

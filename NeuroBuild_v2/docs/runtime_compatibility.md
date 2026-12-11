@@ -1,5 +1,7 @@
 # Runtime compatibility matrix
 
+2026-09-29 갱신: 아래 표는 **2026-09-20 당시 기록**이다. 현재 RTX5090 GPU1의4B/cu129 실행과 실제 browser 통합은 [RTX runtime](../runtime/rtx5090/README.md), [Phase11](reports/phase11_report.md), [기계 판독 증거](../evaluations/browser_mvp/final_verification.json)를 따른다. 이번 A100 현장 실행은 없으며 과거 행을 최신 실행으로 바꾸지 않는다.
+
 기준일 2026-09-20. **MEASURED는 그 행의 관측만 뜻하며 inference PASS가 아니다.**
 RTX5090에는 접속하지 않았다. 모든 RTX runtime/benchmark 항목은 PREDICTED 또는 UNVERIFIED다.
 

@@ -1,5 +1,7 @@
 # NeuroBuild_v2 프로젝트 맥락
 
+2026-09-29 현재 상태: RTX5090 내부 기술 MVP의 실제 브라우저 검증을 완료했다. [STATUS](STATUS.md)와 [최종 보고](FINAL_INTERNAL_MVP_REPORT.md)가 최신 기준이다. 아래 Phase0/A100 접근·경로 정보는 최초 재구축의 역사적 배경이며 현재 workspace를 지정하지 않는다. 현재 root는 `<repo-root>/NeuroBuild_v2`다.
+
 기준일: 2026-09-19. 현재 단계는 **Phase 0 — Cross-Server Environment & Architecture Foundation**이다. 이 문서는 제품 목표와 결정의 배경을 보존한다. 서버 운영 제약은 전역 `/home/a202192020/.codex/AGENTS.md`, 저장소 작업 규칙은 루트 [AGENTS.md](../AGENTS.md)를 따른다.
 
 ## 재구축의 출발점

@@ -1,5 +1,42 @@
 # NeuroBuild_v2 실행 상태
 
+## 2026-09-29 02:20~02:22 KST — 사용자 브라우저 세션 준비
+
+- 최신 요청은 기능/Phase 확장 없이 기존 서버의 직접 사용 준비다. project/branch는 아래와 동일하며 시작 HEAD `a2497b39ae773a1f501b8775ab8a0edcf199483a`, worktree clean을 확인했다. 코드·runtime·dependency 변경 없이 사용자 운영 안내와 이 기록만 갱신한다.
+- 현재 서비스를 실제 조회했다. PostgreSQL private socket 정상, API/Web8000·model8003 health200, JS/CSS200, 실제 로그인200, 운영 API의 db/model/api ready·worker running. 공식 `start model worker api`는 모두 already running으로 같은 서비스를 재사용했다. GPU1 free17027MiB/total32607MiB/util0% 관측, 모델 자식 mask1/owned listeners loopback 확인. GPU0 조회·사용 없음.
+- 기존 synthetic `var/demo/renovation.ifc`를 **사용자용8000 서비스**에 업로드하고 실제 LLM 요청1건(대상 review까지1.984초), 별도 대상 확인/승인, V1·두 Viewer·IFC download를 새로 확인했다. Import/Analyze/Create/Apply/Viewer 포함6Job succeeded, 원본 byte·비대상 보존과 world+X1m 확인. 과거468/12개 전체 suite를 재실행하지 않았다.
+- 사용자가 로그인하면 `사용 준비 확인 20260928T172133Z-792f958a` project에서 준비한 결과를 볼 수 있다. 그 project의 **V0 IFC 다운로드**로 PC 샘플을 받은 뒤 새 project에서 직접 처음부터 시험하면 된다. 서버 credential은 기존 `var/private/operator-login.txt`(0600)에 있고 값은 출력하지 않았다.
+- Local 새 증거 `var/user-session-check/20260928T172133Z-792f958a/report.json`, `user-session.png`; 실제 사용자 PC의 포워딩·접속은 사용자가 수행해야 하며 대신 완료했다고 주장하지 않는다. API/Worker/model/DB를 유지했고 재시작/새 모델/새 임시 서비스는 만들지 않았다. 모델 guard는 시작 후 최대12시간 제한이 있으므로 장시간 뒤 상태 확인이 필요하다.
+- [검증·갱신한 사용자 운영 안내](internal_mvp_runbook.md): 시작/상태/포워딩/로그인/샘플/성공 조건/종료/재부팅/장애 대응. 현재 준비 작업의 필수 blocker 없음. 변경 문서만 secret 검토·일반 commit/push 후 원격 hash를 확인하고 전달한다.
+
+## 2026-09-29 — 내부 브라우저 기술 MVP 검증 완료
+
+- 실제 project `/home/eys632/NeuroBuild/NeuroBuild_v2`, Git root 부모, branch `v2`. 최종 구현·검증 checkpoint **`44baba2a483ed9b1c340c529ee5ab432fcb5b202`**, `git push origin v2` 성공과 `git ls-remote --heads origin v2` hash 일치 확인. 해당 시점 worktree clean. 이 이후 commit은 이 완료 기록만 보완하며 실행 코드/검증 결과는 동일하다.
+- Phase7 누락분을 기존 서비스에 연결했고 Phase8 API, Phase9 화면/실제 IFC→GLB Viewer, Phase10 운영/사용자 서비스, Phase11 실제 browser 흐름을 완료했다. 대상 확인과 변경안 승인은 별도다. [최종 보고](FINAL_INTERNAL_MVP_REPORT.md), [실행 안내](internal_mvp_runbook.md).
+- 최종 코드 검증: **468/468 unit/integration PASS, skip0**(17.560s), TypeScript/Vite build PASS, 실제4B/DB/Worker/IFC/Chromium browser **12/12 PASS**. Local `var/final-regression-v2.log`, `var/browser-final.log`; browser run `92daccdcb3cd4c11affcb51df133ae0b`. [파일별 code/artifact hash 증거](../evaluations/browser_mvp/final_verification.json).
+- 실제 서비스 상태를 인증된 운영 API에서 확인: API ready, DB ready, Worker running, model ready. API127.0.0.1:8000, model127.0.0.1:8003, PostgreSQL private socket55432. 모든 acceptance fixture 서비스 종료 확인. 사용자 서비스만 남긴다. 상태는 `.conda/bin/python -B scripts/internal.py status`, 종료는 runbook을 따른다. 서비스 PID는 registry로 관리하며 문서의 오래된 PID로 종료하지 않는다.
+- 환경: backend 기존 lock 재현, model Python3.12.14/vLLM0.29.0+cu129/Torch2.13.0+cu129, pinned Qwen3-4B manifest12개 일치. Node22.20.0/React19.3/Three0.186.1, Playwright1.63/Chromium153. Backend/model 각각 pip check PASS. GPU1만 사용, GPU0 미조회·미사용. A100 이번 실행 **NOT_RUN**.
+- 이미 해결한 실패: model ABI/FlashInfer startup, Conda pidfd wrapper 부재, viewer test 준비 전 클릭, bounded log 통합의 GPU mask 누락. 최초 client50초 timeout은 원인 미확정이며 실패로 보존; 이후 실제 browser 전체 및 재시작 후 READY2.322초 관측. 미해결 필수 blocker 없음. Three bundle 크기와 TestClient deprecation은 후속 최적화/유지보수다.
+- 최종 전체 index2042개 secret 검사 findings0/errors0, diff check PASS,89개 code/9개 evidence hash 일치, 변경 Markdown 상대링크 정상. 변경 없는468회귀·12browser 통합·완료한 과거 모델 대규모 평가를 다시 실행할 필요 없다. 다음은 사용자가 runbook의 로그인→sample upload→두 단계 확인/승인→V0/V1 Viewer/download를 검토하는 것이다. 이번 자율 범위의 구현은 종료한다. Product MVP·Pilot·모델 품질 사람 검수는 완료하지 않았다. native hard timeout/RUNNING 취소와 A100 현장 검증은 남은 범위다.
+- 시작 시 사용자 미커밋 변경 없음. 기존 사용자 코드·IFC·Revision·DB·로그 보존, orphan 자동 정리 없음, 다른 사용자 프로세스·전역 환경·main 미변경. 불확실한 Apply 자동 replay 없음. 공개 배포/새 모델 탐색/RAG/미지원 BIM operation 확장은 자동 진행하지 않는다.
+
+아래 재개 조사 항목은 작업 시작 시 관측이며 위 checkpoint가 현재 상태다.
+
+## 2026-09-28 RTX5090 자율 재개 — 실제 checkout 대조
+
+- 실행 범위: 최신 사용자 지시에 따라 내부 브라우저 MVP까지 구현/검증/문서화/일반 commit·push를 이어간다. Phase별 승인 대기는 없다. 제품의 Target Confirmation과 Proposal Approval은 계속 분리한다.
+- 실제 repository: `/home/eys632/NeuroBuild`, project: `NeuroBuild_v2/`, branch `v2`, 시작 HEAD/원격 `v2` 모두 `9aff1f07442032b2bb2ef85ff2a4329750b34117`. 시작 worktree clean. 사용자 미커밋 변경 없음.
+- **보고와 checkout 차이:** 이전 대화의 Phase7/443개 보고에 대응하는 `job_runtime.md`, `durable_vertical_slice.md`, Queue/Worker/Review migration이 현재 branch와 조회한 로컬 이력에 없다. 현재 `application/workflow.py`는 in-process review다. 이전 443개 통과를 현재 checkout의 결과로 승계하지 않는다.
+- `.conda`, `.conda-vllm`, `var`가 이 checkout에 없다. 기존 사용자 환경은 보존하고 repository의 재현 정의로 프로젝트 환경을 마련한다. 지정된 전역 `~/.codex/AGENTS.md`는 현재 경로에 없으며 프로젝트 지침과 세션 지침을 적용한다.
+- 모델 후보 비교를 재개하지 않는다. 사용자 지정 Qwen3-4B-Instruct-2507의 기존 pinned manifest를 사용하고 과거 품질 FAIL 및 사람 미검수 기록을 보존한다. 필수 실행 경계의 검증은 별도로 수행한다.
+- 현재 작업: Backend 환경 재현 → 현재 기존 테스트 기준 확인 → 기존 IFC/Workflow/ExecutionIntent를 재사용하여 누락된 durable 경계 구현 → API → UI/GLB Viewer → 최소 운영 정보 → 실제 브라우저/4B 통합.
+- 다음 명령: 프로젝트 `.conda`를 기존 Conda lock로 재현하고 pip lock 및 editable project를 설치한 뒤 기존 private PostgreSQL script로 격리 테스트 기반을 준비한다.
+- 서비스: 이 checkout의 runtime 디렉터리/환경 부재 확인. 기존 다른 위치의 DB/모델/API 프로세스는 소유권과 endpoint 확인 후에만 재사용/관리한다. 새 서비스는 아직 시작하지 않았다.
+- 보호/중단: GPU1만, loopback/private tunnel만, 원본·기존 데이터 자동 삭제 없음, 불확실한 Apply 자동 재실행 없음. sudo/공용 설정/외부 공개/유료 API/타인 프로세스 조작 금지. 실제 권한·검증·데이터 충돌 blocker만 사용자에게 보고한다.
+- A100: 이번 재개에서 접속·실행하지 않았음. 아래 A100 기록은 과거 기록이다.
+
+## 이전 checkpoint 기록 (현재 실행 결과 아님)
+
 갱신: **2026-09-21 KST — Qwen3.6 FAIL 보존, 공개 HTML 정리 push 완료, Ministral3 새 CPU 계약 검증 중**.
 Phase0~5 원격 checkpoint는 완료했다. **Phase5.x 미완료, 모델 미채택, Phase6 미시작**이다.
 

@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 import re
 from uuid import UUID, uuid4
@@ -65,15 +66,30 @@ class PostgresStore:
             raise DomainError("PERSISTENCE_ERROR", "Database operation failed") from None
 
     def migrate(self) -> None:
-        """Apply repository migration 001 once, atomically, to this schema only."""
-        migration = Path(__file__).resolve().parents[3] / "migrations" / "001_initial.sql"
+        """Append migrations atomically; never overwrite an existing checksum.
+
+        Legacy v1 databases did not store checksums. Their original SQL remains
+        unchanged; that one historical row receives its first recorded checksum.
+        """
+        directory = Path(__file__).resolve().parents[3] / "migrations"
+        migrations = sorted(directory.glob("[0-9][0-9][0-9]_*.sql"))
         with self._connection() as connection:
             connection.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("neurobuild:migrate:" + self.schema,))
             connection.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(self.schema)))
             connection.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY)")
-            versions = {row["version"] for row in connection.execute("SELECT version FROM schema_migrations")}
-            _require(not versions - {1}, "MIGRATION_VERSION", "Database migration version is newer than this application")
-            if 1 not in versions:
+            connection.execute("ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum text")
+            versions = {row["version"]: row["checksum"] for row in connection.execute("SELECT * FROM schema_migrations")}
+            known = {int(path.name[:3]) for path in migrations}
+            _require(not set(versions) - known, "MIGRATION_VERSION", "Database migration version is newer than this application")
+            for migration in migrations:
+                version = int(migration.name[:3])
+                checksum = sha256(migration.read_bytes()).hexdigest()
+                if version in versions:
+                    if version == 1 and versions[version] is None:
+                        connection.execute("UPDATE schema_migrations SET checksum = %s WHERE version = 1 AND checksum IS NULL", (checksum,))
+                    else:
+                        _require(versions[version] == checksum, "MIGRATION_CHECKSUM", "Recorded migration differs from repository SQL")
+                    continue
                 connection.execute(migration.read_text(encoding="utf-8"))
                 for name in ("reject_immutable_change", "validate_revision_insert", "validate_intent_change"):
                     connection.execute(
@@ -81,7 +97,10 @@ class PostgresStore:
                             sql.Identifier(self.schema), sql.Identifier(name), sql.Identifier(self.schema)
                         )
                     )
-                connection.execute("INSERT INTO schema_migrations(version) VALUES (1)")
+                connection.execute("INSERT INTO schema_migrations(version, checksum) VALUES (%s, %s)", (version, checksum))
+
+    def _revision_published(self, connection, revision):
+        """Unit-of-work extension, inside the revision/head transaction."""
 
     @staticmethod
     def _project(row) -> Project:
@@ -246,4 +265,5 @@ class PostgresStore:
                 "UPDATE execution_intents SET status = 'COMMITTED', result_revision_id = %s WHERE execution_id = %s",
                 (revision.revision_id, execution_id),
             )
+            self._revision_published(connection, revision)
             return revision

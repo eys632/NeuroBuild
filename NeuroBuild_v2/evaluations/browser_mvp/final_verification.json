@@ -1,0 +1,411 @@
+{
+  "schema_version": 1,
+  "classification": "AUTO-GENERATED / NOT HUMAN VERIFIED",
+  "scope": "RTX5090 internal technical MVP; A100 NOT_RUN; not Product MVP/Pilot",
+  "base_commit": "057f6af7b5bbc67a8eb94eaab522d1e99292f69f",
+  "verified_code_commit": "44baba2a483ed9b1c340c529ee5ab432fcb5b202",
+  "code_state": "base_commit plus final reviewed working changes; exact file hashes below",
+  "regression": {
+    "status": "PASS",
+    "tests": 468,
+    "skipped": 0,
+    "seconds": 17.56,
+    "command": "CUDA_VISIBLE_DEVICES='' NEUROBUILD_TEST_DSN=<private socket DSN> .conda/bin/python -B -m unittest discover -s tests -q"
+  },
+  "browser": {
+    "schema_version": 1,
+    "run_id": "92daccdcb3cd4c11affcb51df133ae0b",
+    "human_verified": false,
+    "started_at": "2026-09-28T15:11:19.684673+00:00",
+    "status": "PASS",
+    "cases": [
+      {
+        "name": "Basic-Renovation",
+        "result": "PASS",
+        "project_id": "627aab44-7461-4bc2-b67a-f3fbf6979374",
+        "v0": "b98fcf21-8531-49d4-bf46-d3bbd3e02837",
+        "v1": "fb587f14-bc75-4fca-ae70-e843e4f51194",
+        "v0_sha256": "b650c126abcd6dd1f604829639eb3942cf4f6aae3ed5a318aee26447b8fc0b69",
+        "v1_sha256": "bf97bb30b05d0e314a66611e0e51ec4a6cd9fc21b828ca218d818fc36f74cd9f",
+        "world_delta_m": [
+          1,
+          0,
+          0
+        ],
+        "non_target_preserved": true,
+        "separate_approval": true,
+        "duplicate_apply_count": 1,
+        "restart_during_review": false,
+        "ambiguous_target_requires_selection": false,
+        "screenshot": "var/browser-acceptance/92daccdcb3cd4c11affcb51df133ae0b/Basic-Renovation.png"
+      },
+      {
+        "name": "Rotated-Restart",
+        "result": "PASS",
+        "project_id": "33b8a750-e17e-40e5-bfe3-ecf14f848780",
+        "v0": "1f7c8691-9198-4e9d-9843-8814331ac97f",
+        "v1": "d2331ed9-b504-498d-8e2a-c3f5154f3928",
+        "v0_sha256": "40d6178a8fd05085a9cef990043e3757180d3ffcc491d0bbf1c88595d232e6a8",
+        "v1_sha256": "fed3ea8152defac0e93dda2dcae92bc60b2c7f2993d9b03f72c10add197491f3",
+        "world_delta_m": [
+          1,
+          0,
+          0
+        ],
+        "non_target_preserved": true,
+        "separate_approval": true,
+        "duplicate_apply_count": 1,
+        "restart_during_review": true,
+        "ambiguous_target_requires_selection": false,
+        "screenshot": "var/browser-acceptance/92daccdcb3cd4c11affcb51df133ae0b/Rotated-Restart.png"
+      },
+      {
+        "name": "Ambiguous-Target",
+        "result": "PASS",
+        "project_id": "ed7239b1-2e2f-4033-a5fd-ae757006c8b3",
+        "v0": "38b83b53-ac2b-40a6-804e-515e9b0a3513",
+        "v1": "187b63d0-8cc2-4cce-a6dc-da079ee09d77",
+        "v0_sha256": "37758cdbf26b4aa2431a518d8a4ba70869e4714e662cfbf49374e23a886a7175",
+        "v1_sha256": "a3c81bd2b94b65eb15e3f92a971de1cfd333a935a8448a6e5e66d30aedc52329",
+        "world_delta_m": [
+          1,
+          0,
+          0
+        ],
+        "non_target_preserved": true,
+        "separate_approval": true,
+        "duplicate_apply_count": 1,
+        "restart_during_review": false,
+        "ambiguous_target_requires_selection": true,
+        "screenshot": "var/browser-acceptance/92daccdcb3cd4c11affcb51df133ae0b/Ambiguous-Target.png"
+      },
+      {
+        "name": "unsupported_no_execution",
+        "result": "PASS",
+        "status": "UNSUPPORTED"
+      },
+      {
+        "name": "stale_proposal_ui_and_api",
+        "result": "PASS"
+      },
+      {
+        "name": "duplicate_request_and_queued_cancel",
+        "result": "PASS"
+      },
+      {
+        "name": "actual_transport_unavailable_bounded_retry",
+        "result": "PASS",
+        "fault": "isolated worker points to closed loopback port",
+        "attempts": 2
+      },
+      {
+        "name": "actual_worker_crash_interrupted_no_replay",
+        "result": "PASS",
+        "job_kind": "ANALYZE"
+      },
+      {
+        "name": "duplicate_worker_process_refused",
+        "result": "PASS"
+      },
+      {
+        "name": "real_socket_artifact_auth_csrf_origin",
+        "result": "PASS"
+      },
+      {
+        "name": "invalid_ifc_job_preserves_empty_head",
+        "result": "PASS"
+      },
+      {
+        "name": "actual_viewer_raycast_highlight_target_reject_modify_proposal_reject",
+        "result": "PASS"
+      }
+    ],
+    "uses": [
+      "Chromium headless",
+      "FastAPI socket",
+      "polling WorkflowWorker",
+      "PostgreSQL",
+      "Qwen3-4B-Instruct-2507 GPU1",
+      "IfcOpenShell",
+      "server GLB",
+      "browser WebGL software"
+    ],
+    "fixture_services_stopped": true,
+    "finished_at": "2026-09-28T15:12:41.770740+00:00"
+  },
+  "build": {
+    "status": "PASS",
+    "command": "npm --prefix web run build",
+    "warning": "875.58 kB Three.js application bundle"
+  },
+  "dependencies": {
+    "backend_pip_check": "PASS",
+    "model_pip_check": "PASS",
+    "npm_audit_vulnerabilities": 0
+  },
+  "runtime": {
+    "profile": "rtx5090",
+    "model": "Qwen/Qwen3-4B-Instruct-2507",
+    "model_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+    "python": "3.12.14",
+    "torch": "2.13.0+cu129",
+    "vllm": "0.29.0+cu129",
+    "physical_gpu_index": 1,
+    "a100": "NOT_RUN",
+    "model_quality": "NOT_HUMAN_VERIFIED",
+    "guard_observed_at_utc": "2026-09-28T15:08:46.295298+00:00",
+    "observations": {
+      "state": "RUNNING",
+      "reason": null,
+      "minimum_observed_free_mib": 17027,
+      "observed_baseline_relative_peak_mib": 15068,
+      "watchdog_sample_count": 744,
+      "measurement_scope": "permitted_GPU_aggregate_only"
+    },
+    "preflight": {
+      "schema_version": 1,
+      "profile": "rtx5090",
+      "physical_gpu_index": 1,
+      "required_cuda_visible_devices": "1",
+      "generated_at_utc": "2026-09-28T15:08:46.296318+00:00",
+      "policy": {
+        "profile": "rtx5090",
+        "estimated_peak_mib": 16000,
+        "samples": 5,
+        "interval_seconds": 1,
+        "safety_margin_mib": 6144,
+        "safety_margin_fraction": 0.2,
+        "max_utilization_percent": 10,
+        "max_free_change_mib": 256
+      },
+      "samples": [
+        {
+          "total_mib": 32607,
+          "free_mib": 32095,
+          "used_mib": 15,
+          "utilization_percent": 0
+        },
+        {
+          "total_mib": 32607,
+          "free_mib": 32095,
+          "used_mib": 15,
+          "utilization_percent": 0
+        },
+        {
+          "total_mib": 32607,
+          "free_mib": 32095,
+          "used_mib": 15,
+          "utilization_percent": 0
+        },
+        {
+          "total_mib": 32607,
+          "free_mib": 32095,
+          "used_mib": 15,
+          "utilization_percent": 0
+        },
+        {
+          "total_mib": 32607,
+          "free_mib": 32095,
+          "used_mib": 15,
+          "utilization_percent": 0
+        }
+      ],
+      "runtime_validation": "NOT_TESTED",
+      "memory_fit_guaranteed": false,
+      "notice": "Read-only measurement and estimate; no reservation, runtime launch, process query or termination.",
+      "allowed": true,
+      "decision": "BUDGET_FITS_ESTIMATE",
+      "reason_codes": [],
+      "measured": {
+        "total_mib": 32607,
+        "minimum_free_mib": 32095,
+        "maximum_used_mib": 15,
+        "maximum_utilization_percent": 0,
+        "free_memory_swing_mib": 0,
+        "sample_count": 5
+      },
+      "budget": {
+        "estimated_startup_or_inference_peak_mib": 16000,
+        "estimate_must_include": [
+          "weights",
+          "KV_cache",
+          "workspace",
+          "CUDA_context",
+          "allocator_overhead"
+        ],
+        "required_safety_margin_mib": 6419,
+        "available_model_budget_mib": 25676,
+        "unallocated_budget_after_estimated_peak_mib": 9676,
+        "estimate_is_measured_peak": false
+      },
+      "required_launch_limit": {
+        "maximum_total_runtime_peak_mib": 25676,
+        "maximum_fraction_of_total_vram": 0.787438,
+        "tensor_parallel_size": 1,
+        "process_device": "cuda:0",
+        "recheck_immediately_before_launch": true,
+        "runtime_must_enforce_its_own_memory_settings": true,
+        "hard_gpu_isolation": false
+      },
+      "completed_at_utc": "2026-09-28T15:08:50.582610+00:00"
+    },
+    "owned_listeners": [
+      {
+        "pid": 170030,
+        "listeners": [
+          {
+            "family": "IPv4",
+            "address": "127.0.0.1",
+            "port": 8003,
+            "loopback": true
+          }
+        ],
+        "all_loopback": true
+      },
+      {
+        "pid": 170172,
+        "listeners": [
+          {
+            "family": "IPv4",
+            "address": "127.0.0.1",
+            "port": 34665,
+            "loopback": true
+          },
+          {
+            "family": "IPv4",
+            "address": "127.0.0.1",
+            "port": 36079,
+            "loopback": true
+          },
+          {
+            "family": "IPv4",
+            "address": "127.0.0.1",
+            "port": 36971,
+            "loopback": true
+          },
+          {
+            "family": "IPv4",
+            "address": "127.0.0.1",
+            "port": 42825,
+            "loopback": true
+          },
+          {
+            "family": "IPv4",
+            "address": "127.0.0.1",
+            "port": 46205,
+            "loopback": true
+          },
+          {
+            "family": "IPv4",
+            "address": "127.0.0.1",
+            "port": 46425,
+            "loopback": true
+          }
+        ],
+        "all_loopback": true
+      }
+    ]
+  },
+  "artifact_sha256": {
+    "var/final-regression-v2.log": "ac55f53cab7bf0fc140abb05c2dd9c249a7c46e2c70bc44b623491ab4191c78e",
+    "var/browser-final.log": "1bcc9a2e48a040eca152faecc3e6445e131a030a369bdfad9492cf807269c924",
+    "var/browser-acceptance/92daccdcb3cd4c11affcb51df133ae0b/report.json": "f11201a80aaa36d4bd7688ddcb60285cec697f2695656a4b07b6577dd48e7e70",
+    "var/browser-acceptance/92daccdcb3cd4c11affcb51df133ae0b/Ambiguous-Target.png": "a79d21a3729f35faee4380b0ae26960b83ca184e087251351f62d12b3528bf07",
+    "var/browser-acceptance/92daccdcb3cd4c11affcb51df133ae0b/Basic-Renovation.png": "3048c59793922e8cae3d7a5505011ba89c58a69a6f1beaa0fbab65ffe187ded6",
+    "var/browser-acceptance/92daccdcb3cd4c11affcb51df133ae0b/Rotated-Restart.png": "df5cf703049c3d29c6134a8bde2e3f905a33702c93fd5d2f0ec2e6bc3be701b8",
+    "var/browser-acceptance/92daccdcb3cd4c11affcb51df133ae0b/failure-boundaries.png": "b8736494ff27ec62d61bfada5b930a84ac396d85c7448007f1157bca9dfa2582",
+    "var/browser-acceptance/92daccdcb3cd4c11affcb51df133ae0b/operations.png": "071492f297c604e9f5a1bf70344678c1569d0db84a9bc6511c503502f1a26a9d",
+    "var/browser-acceptance/92daccdcb3cd4c11affcb51df133ae0b/viewer-selection.png": "85f18aa2cc0d97f32c4bc73808a1d9e63c5a371e2e3715cf0f3f4d505849ae98"
+  },
+  "source_sha256": {
+    "configs/a100.json": "f45157afacc6f95159817d28709a14cf0ce6de7d714379d4f79c864c922b42ea",
+    "configs/common.json": "b95d46aaedd08b54cb506d8c48822f264205a9aba6548b8d0c7183795b4b0da6",
+    "configs/rtx5090.json": "7de75ea66da84e18e81807536f0e83ce222035c139d325ea38bc2783abf39920",
+    "migrations/001_initial.sql": "40c57e4f43ff34d0bc4bca6808156447810efd6968aeb04c846cebafb3164cc7",
+    "migrations/002_durable_workflows.sql": "d94c74a940ca991c011c4cbdf953f1c56be44489059d75d87d56f3e1fac51f80",
+    "pyproject.toml": "0f8349f851ba82a40ec18879c151571541e59155011aa2331f869124de4865d7",
+    "requirements/backend-linux-64.conda.lock": "8354f57c04d3426c66cf4ca5be67bc9b8a3db915a21a3f33d43bbaa85aa3dec8",
+    "requirements/backend-linux-64.pip.lock": "8fb964544c544f5b08d57ba16cb46b953194e7491c874529054c6f0d82bb3d5e",
+    "requirements/web-linux-64.pip.lock": "fac8c02950aee7165c392e30f104b38c0589d240ea130546623c34b8ad33d61b",
+    "runtime/rtx5090/model-runtime.lock": "c05ea52158b4adc82952981b3d6eb793f3fb9b14e3241fb7e8f9108ed5745ae3",
+    "runtime/rtx5090/python-linux-64.conda.lock": "b3c190b10d5c3eed64addd545b37ca3c40e4408c1bb186e9277e2f222f34b295",
+    "scripts/bootstrap_web.py": "615a299fde84b3a4b699a58a05197af0d8da988e754fd9e53954e31a9c866df6",
+    "scripts/bounded_log.py": "6fb32f1cfff33af9bd50ef23796a9af1620838e2115f20493e94a7aa2f894868",
+    "scripts/browser_acceptance.py": "1f54d1feafb2f73c139c1b16a984ea81cff1860af816690901b67c58991744be",
+    "scripts/check_repository_secrets.py": "fc7ba5a89632f838ba4266b5cd7880a38d1912a01404297acaa1b113b5972944",
+    "scripts/demo_fixture.py": "151fbe1203cfcea29bbf57685b096b4e81308c8740112ded94dbec107dc232d5",
+    "scripts/download_model.py": "eea7da3f210addeaece15cb2a7072145cb9c380bd475c4a4f92292df78b88353",
+    "scripts/evaluate_requirements.py": "e66824d77a3f57b666c92bad2a2877faab324c3ed57258d0b96d39dd3114e7a6",
+    "scripts/gpu_preflight.py": "988d9493dd73d0e00b039f7d050f3ae52a4073833de23fc58eabc20ee58163fb",
+    "scripts/internal.py": "4a087d505dc8ce940e9210d3f6a4a455cd4e3d0e04fc5e08d69f6dbc0a87880b",
+    "scripts/llama_server.py": "6a58ee1ea09636df182125da4a4a2711012e6c53f5f90c06548a63b9915369ed",
+    "scripts/model_guard.py": "1f325b226f1e801912e7e0a329b2c3cba8817a955aabd6f9a69f5ef9dba020f4",
+    "scripts/model_server.py": "4d734424f2d6b766f8fb8ed303d1320425f0297c32a8bc7d9e848bca8b82352a",
+    "scripts/native_model_bootstrap.py": "22e56159a6496aabf52dc6b567c800c54822c9def9713eb8a4ff0fac4183c2bf",
+    "scripts/postgres.py": "9bdc3b82a503ecdb6d299fb14e04454edd4bbcced098cdd37cade993b5ef51cb",
+    "scripts/rtx_model_server.py": "08ebfea8f90b3a9ccabbd3a407d3358c6f5f3a4c93a39bb0ea9d8ad538e92af8",
+    "scripts/show_runtime_info.py": "19d108bf96258c2bf4362dbb01c5d27e7b5a1417b6ee0f5b9e3d3e1cd5c61d98",
+    "scripts/test_backend.sh": "076e771dd32b975470e8e1234164847473af00aec6adb8b6ea550c62a8b644fb",
+    "scripts/verify_model_listeners.py": "2d7771d414a7faae4138ea555349d1f7f111d36498ad9815f64ac51910d758dd",
+    "src/neurobuild/__init__.py": "43ba9f0b620ffa4f960f4d83a7ce7fd9fbae9b8de96d71535926f8a48dbc8461",
+    "src/neurobuild/application/__init__.py": "d393a04c8462e6e1a2bdc6e012639716d4b30aa18a15ec6fddf169aaedcbd359",
+    "src/neurobuild/application/projects.py": "c7f3d97d22cb58f9325d64a10b14306e04c462582f7c9312b59548e78fbb55b0",
+    "src/neurobuild/application/requirement_facts.py": "2e47ed917640740777c98d7037a853446de2ac3ac5acc8beee4cbb817a86fec5",
+    "src/neurobuild/application/requirement_generation.py": "fcba16f6adc906923859f3bcf4ae2f680e76716863a759582167cd9326f03198",
+    "src/neurobuild/application/requirements.py": "a940f3952c0c4133ab51732f6abf76516d8ff66617470545222b52adfa49fb4a",
+    "src/neurobuild/application/workflow.py": "b9a830587a4e72057476d0ce5fa78d5f7300395de74c718cf19dfd56a7878b11",
+    "src/neurobuild/application/workflow_codec.py": "bfec42b908ec4c48319894b88599cd0ba78f0900ad2f72083af67529d6f0ee1a",
+    "src/neurobuild/domain/__init__.py": "152b0592fd08f164e27f99228c033cf131916ddb7bd2b2124fba24511e19be75",
+    "src/neurobuild/domain/contracts.py": "107edcaec115d7dbada810ed83398a114b1958b8658bc704bf3e9f7ff6b8e458",
+    "src/neurobuild/domain/errors.py": "32bb3ba6da83a35706759fe288e41bd490b5c1d56c071b4ec3de67207848b8aa",
+    "src/neurobuild/infrastructure/__init__.py": "a7cfa5c500a5a587d0fd48bdae32bb951769d7ca525b4b36b1dce6cc0f516739",
+    "src/neurobuild/infrastructure/artifacts.py": "2de3c8d2d8f5e1a2359bc6219a494e29a4c541ca6a77bd45ccfd5cc245791458",
+    "src/neurobuild/infrastructure/ifc_engine.py": "13acf3bf932ca49d495f8e3e718e6de376237b31f2192eb92bc6ce0d61a7c608",
+    "src/neurobuild/infrastructure/jobs.py": "dc977e9943417289c7c860e30c84477e45d6de6cee45eafeab9423de602ef5d2",
+    "src/neurobuild/infrastructure/local_model.py": "647e08df6bbc5059776956ca79eccc7291c7656ce4b837e30ddfe15a299bc9b6",
+    "src/neurobuild/infrastructure/operations.py": "bad1da1b4771bf43754343887b50653d00c7f52e2bcbdee188589673631f05a8",
+    "src/neurobuild/infrastructure/persistence.py": "e74e35aa0f97e4469961c1e065a98481c050f22b1128efbf9f6f39b8525edf8a",
+    "src/neurobuild/infrastructure/staged_requirement.py": "7e79b1c488a00e3f81b443fb32f86019f510a274228f56058c4eeae66038efee",
+    "src/neurobuild/infrastructure/viewer.py": "e2d0945204a061f3b7a475d75a3f788788050d2fd14eb634a426fe77b2f68c2c",
+    "src/neurobuild/web/__init__.py": "d6751aea7afd88591bf68ae5a787f4ca69df382b38bcc09e1a75688f8936bb63",
+    "src/neurobuild/web/api.py": "da3cce7a7888d56efeffd0c5d50e4715dd51157a1829985a886b0fba57824830",
+    "src/neurobuild/web/auth.py": "87e6c1941f0b847808ad069d64115a75f35b18b1de2bcb739ed6bf5133e692b1",
+    "tests/__init__.py": "67385800f47123f237bb172e253a55f209530ed834d5eb227446c40414299869",
+    "tests/ifc_fixtures.py": "e942322aa3b4484b1d0032f77bffcfa7edf6aa718ae925d9e2934ebccbc21fbd",
+    "tests/test_api.py": "0a0d180ba8949c69f7dca965a8d9e3bcfb6c0155d7fbab60681a4ba2d868a65f",
+    "tests/test_artifacts.py": "46dbf19b952c820add4d8ebf71cace7842a97ecadca4430908f5f7082e3d8a52",
+    "tests/test_domain.py": "75ae8f2f76b7d68dc59c9556f0ca07a7aad6b4ca5ef6721a68242810669c65e8",
+    "tests/test_download_model.py": "f3c7cba0bd94074d7c780501ff2940b92436a84d78496bd1aefe55f9332d92c0",
+    "tests/test_gpu_preflight.py": "3b25315dd8090f0857e76bbc57c76a9e4d61d01483ee9c87c5d70ab14aa7cb62",
+    "tests/test_ifc_engine.py": "838ea17d820c3221f487d979be9f5a3f95e116dde1d74996b097f19b9c50c1af",
+    "tests/test_internal_services.py": "0697af0f3d70f640da41b3b6a805c579fb2c4f55fc9213115458bc291f52e6da",
+    "tests/test_jobs.py": "55074511b22f6c1e630bd91c7fef2f8e1470b5baa3b31d584b01ac762203268e",
+    "tests/test_llama_server.py": "e5cb6fb1e6471f7730ecdd54144d9c393ff7fb260c2131794344df8fd76fbcd6",
+    "tests/test_local_model.py": "82593f1ccd7dd1f8e0b1d8cb29f059c2351e8d395a9aa1283a08317b4a11e8d4",
+    "tests/test_local_model_facts.py": "e8206a941792ed94820e3ac753c7296d2a53a5fab73b43267f7361098b13f4cc",
+    "tests/test_model_listeners.py": "81903098bef223e26c566ac8996f93addc33e6562777387c5d7df699adbe09e6",
+    "tests/test_model_server.py": "38a6a6bd16cfafa6481c4a59a47b85068318c609c8b1f88fc34b941c9de7cd6f",
+    "tests/test_native_model_bootstrap.py": "fd32c260d969fe2d5564bd98011cd9e46ce2e6a758578b0719ded16032137368",
+    "tests/test_native_requirement_evaluation.py": "0a0e2f026f25a54200195bbac591b98c6e6112d317d5e469fa792e7b21a02595",
+    "tests/test_persistence.py": "ed9ba605b5c68e3c9923a36f4d9b94128024ce5c33b82037a79a4a77da71f726",
+    "tests/test_repository_secrets.py": "102a9000d0b647acc0f7dc4e5c54d8961a347b9a9998a96c2f2b6312387cf4cb",
+    "tests/test_requirement_evaluation.py": "3b8a2d834cbbdeecd25b5ab51b25c6fa393ea5b68b7fb12d7cbbcd0935cd4270",
+    "tests/test_requirement_facts.py": "19a25c4d311e9ac1cd65b8c406e3d8550112b9ef9450cc8c3aa334c324200201",
+    "tests/test_requirement_facts_evaluation.py": "2f26822678533dd88741b52a9ebc6b561058e7b36c8b4e7bb95abdefbf4118a6",
+    "tests/test_requirement_generation.py": "98f69ce6874443f769b63090c6436ef5e4e071a23158c027eb00b371728d07a1",
+    "tests/test_requirement_generation_evaluation.py": "431bf1a80276f2d2c4e4874c9431f4cc03cbbee1bacc590ac506061a3d2e8b93",
+    "tests/test_requirements.py": "5bdcd45c9828be950c8d74b221efd3ae20255e9a9e2d5da6e96cfdaff26ba716",
+    "tests/test_staged_requirement.py": "042730654b079cb4080aafe07a82a0887f10d41947f9a4d51a5a74d8dd638e2f",
+    "tests/test_staged_requirement_evaluation.py": "e114b58e693bf24963b826fa00b9814dd76f003b5a6d2a4352ed04eed5a4d571",
+    "tests/test_viewer.py": "42b6570dfe85a5aec9dda557bbe6ad3ca04257b897035719119ad2cd2718f9d9",
+    "tests/test_workflow.py": "33d5f70bbe938ec40ba19119377acf24f8d0c30ca5e211e7a56602983deafcbe",
+    "web/index.html": "4120658e80a6f49221beb27986457c3e668fb895ec9af075a64edf0e271de5c5",
+    "web/package-lock.json": "2429dbeef0f5d13522eb55b5cf81de7b0926d88c964b5dd26659fe63e685f6e4",
+    "web/package.json": "b0d9458ea4c03d7c3cbf0f30e4f0f8215dc35a815986925d248ce48eb7e5ffdb",
+    "web/src/Viewer.tsx": "fc5a3c66e66907c87f3bec0ac7cd4206bc9ba0814e1bd3b2633cbbd4ab6ab6c0",
+    "web/src/main.tsx": "d4a9c3500ab75dcb9522a55a00c65707676c77c111c75cfc234c22f19d511982",
+    "web/src/style.css": "961aa9eb14ed15534f24693e5fe4cd3f4fdd0e0abbe1bb52f77ebd05e10d7e46",
+    "web/src/vite-env.d.ts": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5",
+    "web/tsconfig.json": "0ca0824870c0b63e5b985c9f051b1d49bf40611830a4d97baaa639eb27bc503c"
+  }
+}

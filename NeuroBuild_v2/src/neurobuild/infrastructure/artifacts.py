@@ -77,7 +77,10 @@ class LocalArtifactStore:
     ArtifactRef and verify it, rather than attempting another put with that ID.
     """
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, suffix: str = ".ifc") -> None:
+        if suffix not in (".ifc", ".glb"):
+            raise DomainError("INVALID_ARTIFACT", "Only IFC snapshots or GLB derivatives are supported")
+        self.suffix = suffix
         self.root = _absolute_path(root)
         try:
             with _directory(self.root, create=True) as root_fd:
@@ -105,13 +108,12 @@ class LocalArtifactStore:
             finally:
                 os.close(objects_fd)
 
-    @staticmethod
-    def _name(ref: ArtifactRef) -> str:
+    def _name(self, ref: ArtifactRef) -> str:
         if type(ref) is not ArtifactRef:
             raise DomainError("INVALID_ARTIFACT", "An ArtifactRef is required")
         # Revalidate even if a caller bypassed a frozen dataclass's constructor.
         ArtifactRef(ref.artifact_id, ref.sha256, ref.size_bytes, ref.storage_key)
-        name = f"{ref.artifact_id}.ifc"
+        name = f"{ref.artifact_id}{self.suffix}"
         if ref.storage_key != f"objects/{name}":
             raise DomainError("UNSAFE_ARTIFACT_PATH", "Artifact key must match its canonical object identity")
         return name
@@ -143,7 +145,7 @@ class LocalArtifactStore:
         artifact_id = uuid4() if artifact_id is None else artifact_id
         if not isinstance(artifact_id, UUID):
             raise DomainError("INVALID_ID", "Artifact ID must be a UUID")
-        final = f"{artifact_id}.ifc"
+        final = f"{artifact_id}{self.suffix}"
         temporary = f"{uuid4()}.partial"
         try:
             with self._directories() as (objects_fd, staging_fd):
@@ -258,10 +260,10 @@ class LocalArtifactStore:
             with self._directories() as (objects_fd, _):
                 for name in sorted(os.listdir(objects_fd)):
                     try:
-                        artifact_id = UUID(name.removesuffix(".ifc"))
+                        artifact_id = UUID(name.removesuffix(self.suffix))
                     except ValueError as exc:
                         raise DomainError("UNSAFE_ARTIFACT_PATH", "Unexpected finalized artifact name") from exc
-                    if name != f"{artifact_id}.ifc":
+                    if name != f"{artifact_id}{self.suffix}":
                         raise DomainError("UNSAFE_ARTIFACT_PATH", "Noncanonical finalized artifact name")
                     digest, size, _ = self._read_file(objects_fd, name, collect=False)
                     result.append(ArtifactRef(artifact_id, digest, size, f"objects/{name}"))
