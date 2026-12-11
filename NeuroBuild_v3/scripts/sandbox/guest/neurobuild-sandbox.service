@@ -1,0 +1,25 @@
+[Unit]
+Description=NeuroBuild Phase 1 isolated IFC job broker
+After=local-fs.target
+StartLimitIntervalSec=30
+StartLimitBurst=3
+
+[Service]
+Type=exec
+User=root
+Group=root
+RuntimeDirectory=neurobuild-sandbox
+RuntimeDirectoryMode=0700
+UMask=0077
+ExecStartPre=/usr/sbin/modprobe hv_sock
+ExecStart=/usr/bin/python3.12 -P -B -s -u /opt/neurobuild-sandbox/broker.py
+Restart=on-failure
+RestartPreventExitStatus=78
+RestartSec=3
+TimeoutStopSec=15
+MemoryMax=768M
+RestrictAddressFamilies=AF_UNIX AF_VSOCK
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
