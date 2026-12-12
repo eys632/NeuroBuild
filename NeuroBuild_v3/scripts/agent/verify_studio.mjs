@@ -22,7 +22,10 @@ const started = new Date().toISOString();
 const report = { mode, started, checks: [], screenshots: [] };
 const entries = ['frontend/dist/index.html'];
 if (process.env.NEUROBUILD_REVIEW_BUILD === '1') entries.push('runtime/web-reassessment/frontend-dist/index.html');
+if (process.env.NEUROBUILD_GENERAL_BUILD === '1') entries.push('runtime/generalization/ui-v2/index.html');
 const sources = [
+  'backend/open_agent.py', 'backend/open_intent.py', 'backend/open_evidence.py',
+  'backend/open_delta.py', 'backend/open_survey.py', 'backend/quality_probes/open_delta.py',
   ...entries,
   'frontend/src/App.tsx', 'frontend/src/Admin.tsx', 'frontend/src/JobEvidence.tsx',
   'frontend/src/api.ts', 'frontend/src/Projects.tsx', 'frontend/src/Studio.tsx',

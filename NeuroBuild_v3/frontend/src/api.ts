@@ -49,25 +49,40 @@ interface ProductCondition {
   above?: string;
   inside?: string;
 }
+export type DesignChange =
+  | { op: 'add'; name: string; ifc_class: string; storey: string; min: number[]; size: number[];
+      shape: ProductCondition['shape'] | 'open'; support?: string; cover?: string }
+  | { op: 'edit'; guid: string; ifc_class: string; delta: number[]; rotation_deg: number; name?: string }
+  | { op: 'delete'; guid: string; ifc_class: string };
 export interface DesignContract {
   summary: string;
   assumptions: string[];
   sha256: string;
+  intent?: {
+    goal: string;
+    requirements: string[];
+    targets?: { quote: string; role: string; op: DesignChange['op']; ifc_class: string;
+      physical_form: string; existing: string; reference: string; relation: string; count: number }[];
+  };
   rule: { action: 'add'; products: ProductCondition[] } |
-    { action: 'transform'; ifc_class: string; delta: number[]; rotation_deg: number };
+    { action: 'transform'; ifc_class: string; delta: number[]; rotation_deg: number } |
+    { action: 'changes'; items: DesignChange[] };
 }
 export interface Candidate {
   id: string;
   authorized: boolean;
-  status: 'pending' | 'approved' | 'rejected' | 'expired' | 'stale';
+  status: 'pending' | 'draft' | 'approved' | 'rejected' | 'expired' | 'stale';
+  unverified?: string[];
   sha256: string;
   base_sha256: string;
   expires_at: string;
   checks: Record<string, boolean>;
   changes: {
     height_basis?: 'storey_placement' | 'model_origin_assumption';
-    new_objects?: { guid: string; ifc_class: string; size_m: number[]; min_m?: number[] }[];
-    changes?: { guid: string; ifc_class: string; translation_m: number[] }[];
+    new_objects?: { guid: string; ifc_class: string; name?: string; size_m?: number[]; min_m?: number[];
+      volume_m3?: number; xy_contact_m2?: number; gap_m?: number; storey?: string }[];
+    changes?: { guid: string; ifc_class: string; op?: 'edit' | 'delete'; name?: string; original_name?: string;
+      translation_m?: number[]; orientation?: number[][] }[];
   };
   versions: { contract?: string; requirements: string; [key: string]: string | undefined };
 }
@@ -75,14 +90,20 @@ export function candidatePath(id: string) {
   return '/agent/candidates/' + encodeURIComponent(id);
 }
 export const candidateStates: Record<Candidate['status'], string> = {
-  pending: '승인 대기', approved: '저장 완료', rejected: '거절됨', expired: '기한 만료', stale: '기준 변경',
+  pending: '승인 대기', draft: '검토용 초안', approved: '저장 완료', rejected: '거절됨', expired: '기한 만료', stale: '기준 변경',
+};
+export const resultStates: Record<string, string> = {
+  needs_info: '추가 정보 필요', unverified: '미검증', draft: '검토용 초안', mismatch: '요청 불일치',
+  requirements_failed: '조건 미충족', review_rejected: '검토 반려', validation_failed: '독립 검사 오류',
+  python_failed: '코드 실행 실패', ifc_failed: 'IFC 무결성 실패', model_failed: '모델 호출 실패',
+  tool_failed: '조사 실패', generation_failed: '코드 생성 실패', format_error: '응답 형식 오류',
+  budget: '작업 한도 도달', execution_blocked: '실행 차단', infrastructure_failed: '환경 오류',
+  duplicate_diagnostic: '오류 반복', duplicate_code: '코드 반복', review_failed: '검토 실패',
+  expert: '전문가 검토 필요', expert_required: '전문가 검토 필요',
 };
 export function jobLabel(job: Job) {
   if (job.candidate) return candidateStates[job.candidate.status];
-  if (job.status === 'failed' && job.agent_result_status === 'needs_info') return '추가 정보 필요';
-  if (job.status === 'failed' && job.agent_result_status === 'unverified') return '미검증';
-  if (job.status === 'failed' && job.agent_result_status === 'requirements_failed') return '조건 미충족';
-  if (job.status === 'failed' && job.agent_result_status === 'review_rejected') return '검토 반려';
+  if (job.status === 'failed' && job.agent_result_status) return resultStates[job.agent_result_status] ?? statuses.failed;
   return statuses[job.status];
 }
 export type DemoScenario = 'move' | 'create_layout';

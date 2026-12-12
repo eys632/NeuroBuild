@@ -10,3 +10,5 @@
 /scripts/agent/web_protocol.json text eol=lf
 /scripts/agent/web_negative.json text eol=lf
 /scripts/agent/studio-review.cmd text eol=crlf
+/scripts/agent/general_development.json text eol=lf
+/scripts/agent/studio-general.cmd text eol=crlf

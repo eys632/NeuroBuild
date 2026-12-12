@@ -5,12 +5,12 @@ import {
   Hourglass, Layers3, MemoryStick, Network, Pause, Play, Radio, Server, Thermometer, Users, Zap,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { candidateStates, date, jobLabel, message, post, roles, statuses, time } from './api';
+import { candidateStates, date, jobLabel, message, post, resultStates, roles, statuses, time } from './api';
 import type { AgentEvent, AgentStatus, Job, JobStatus, Monitoring, Operations, Role, Sample } from './api';
 import { usePoll } from './hooks';
 import SandboxDiagnostics from './SandboxDiagnostics';
 import AgentDiagnostics from './AgentDiagnostics';
-import { ContractBrief, JobGuidance } from './JobEvidence';
+import { ContractBrief, JobGuidance, MeasuredChanges } from './JobEvidence';
 
 const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
 const sessionStatuses: JobStatus[] = ['running', 'queued', 'completed', 'failed', 'cancelled'];
@@ -24,6 +24,8 @@ const eventNames: Record<string, string> = {
   approved: '승인', rejected: '거절', clarification: '추가 정보 필요', evidence: '검토 근거',
   repair_request: '수정 요청', replay: '기존 제출 재검사', direct_move: '직접 이동',
   diagnostic_reference: '오류 관련 API 안내', contract: '설계 조건', placement_defaults: '배치 기준',
+  intent: '요청 해석', survey: '기준 IFC 실측', investigate: '추가 조사', audit: '원문 대조',
+  replan: '재계획', assessment: '요구사항별 검토', draft: '검토용 초안',
 };
 
 function actor(label?: string | null) {
@@ -40,7 +42,7 @@ function bytes(value: number | null | undefined) {
 }
 
 function status(value: JobStatus, job?: Job) {
-  const tone = value === 'failed' && job?.agent_result_status === 'needs_info' ? 'queued' : value;
+  const tone = job?.candidate?.status === 'draft' || (value === 'failed' && job?.agent_result_status === 'needs_info') ? 'queued' : value;
   return <span className={`status-chip status-${tone}`}>{job ? jobLabel(job) : statuses[value]}</span>;
 }
 
@@ -50,7 +52,7 @@ function mode(job: Job) {
 }
 
 const checkNames: Record<string, string> = {
-  free_placement_has_clear_world_bounds: '기존 객체와 배치 범위 겹침', new_envelopes_do_not_overlap: '새 객체 간 배치 범위 겹침',
+  free_placement_has_clear_world_bounds: '기존 객체와 배치 범위 분리', new_envelopes_do_not_overlap: '새 객체 간 배치 범위 분리',
   changed_bytes: 'IFC 변경 여부', schema_preserved: '스키마 유지', units_preserved: '단위 유지',
   exact_new_element_count: '생성 수량', assigned_to_requested_storey: '층 배정',
   all_prior_rooted_objects_preserved: '기존 객체 보존', new_rooted_entities_are_in_scope: '변경 범위',
@@ -60,20 +62,39 @@ const checkNames: Record<string, string> = {
   selected_0_world_vertices: '이동 후 형상', attributes_and_other_objects_preserved: '다른 객체 및 속성 보존',
   class: '객체 종류', size: '치수', min: '최소 좌표', centroid: '중심점', volume: '부피', prism: '단면 형상',
   name: '이름', footprint: '평면 범위', above: '기준 높이', inside: '내부 배치', support_bounds: '지지 범위',
+  support: '접촉면', cover: '외곽 일치', storey: '소속 층', removed: '삭제 여부', translation: '이동량',
+  orientation: '배치 방향', vertices: '형상 보존', one_to_one_additions: '추가 실체별 조건 대응',
+  protected_graph: '변경 범위 밖의 IFC 객체·속성·관계 보존',
 };
 
 function checkName(key: string) {
-  const part = /^product_(\d+)_(.+)$/.exec(key);
+  const part = /^(?:product|item)_(\d+)_(.+)$/.exec(key);
   return part ? `객체 ${Number(part[1]) + 1} ${checkNames[part[2]] ?? part[2]}` : checkNames[key] ?? key;
 }
 
 function eventText(event: AgentEvent) {
   const data = event.payload;
   if (!data || typeof data !== 'object') return event.summary;
+  if (event.kind === 'intent' && 'goal' in data && typeof data.goal === 'string') return data.goal;
+  if (event.kind === 'survey' && 'objects' in data && Array.isArray(data.objects) &&
+      'total' in data && typeof data.total === 'number' && 'offset' in data && typeof data.offset === 'number') {
+    return data.total ? `전체 ${data.total}개 중 ${data.offset + 1}~${data.offset + data.objects.length}번 객체 · 월드 좌표(m)` : '현재 실측한 객체 없음';
+  }
+  if (event.kind === 'investigate') {
+    const scope = 'scope' in data && data.scope === 'candidate' ? '후보 IFC' : '기준 IFC';
+    const result = 'status' in data && data.status === 'succeeded' ? '조사 완료' : '조사 실패';
+    return `${scope} · ${result} · 모델이 작성한 조사 결과는 참고 자료입니다.`;
+  }
+  if (event.kind === 'replan' && 'reason' in data && typeof data.reason === 'string') return data.reason;
   if ('finding' in data && typeof data.finding === 'string' && data.finding) {
     const action = 'action' in data ? data.action : null;
-    const decision = action === 'revise' ? '수정 요청' : action === 'accept' ? '검토 통과' :
-      action === 'clarify' ? '추가 정보 필요' : '요구사항';
+    const decision = action === 'passed' ? '확인 가능한 조건 충족' : action === 'needs_info' ? '추가 정보 필요' :
+      action === 'revise' ? '수정 요청' : action === 'accept' ? '검토 통과' :
+      action === 'clarify' ? '추가 정보 필요' : action === 'draft' ? '초안 검토' : action === 'mismatch' ? '요청 불일치' :
+      action === 'reject' ? '반려' : action === 'replan' ? '재계획 요청' : action === 'agree' ? '원문 대조 통과' :
+      action === 'expert' ? '전문가 검토 필요' : '요구사항';
+    if (event.kind === 'assessment') return '종합 판정 · ' + decision;
+    if (event.kind === 'review') return '검토 모델 의견 · ' + decision + ' · ' + data.finding;
     return `${decision} · ${data.finding}`;
   }
   if (event.kind === 'code' && 'code_sha256' in data && typeof data.code_sha256 === 'string')
@@ -84,9 +105,9 @@ function eventText(event: AgentEvent) {
   if (event.kind === 'contract' && 'contract' in data && data.contract && typeof data.contract === 'object' &&
     'summary' in data.contract && typeof data.contract.summary === 'string') return data.contract.summary;
   if (event.kind === 'validation' && 'passed' in data) {
-    if (data.passed === true) return '검증 통과';
     if ('unverified' in data && Array.isArray(data.unverified) && data.unverified.length)
       return '미검증 · ' + data.unverified.join(' ');
+    if (data.passed === true) return '독립 검사 통과';
     if ('evaluation_error' in data && data.evaluation_error) return '검사 오류 · 상세 기록을 확인하세요.';
     if ('checks' in data && data.checks && typeof data.checks === 'object') {
       const failed = Object.entries(data.checks).filter(([, passed]) => passed !== true).map(([key]) => checkName(key));
@@ -98,7 +119,7 @@ function eventText(event: AgentEvent) {
   if ('status' in data && typeof data.status === 'string') {
     if (data.status === 'passed') return '독립 검사 통과';
     if (data.status === 'succeeded') return '실행 완료';
-    return data.status;
+    return resultStates[data.status] ?? data.status;
   }
   return event.summary;
 }
@@ -158,11 +179,14 @@ export function CollaborationPage({ jobs, error, selectedId, onSelect }: Collabo
         <div className="event-content">
           <strong>{job.prompt}</strong>
           <span className="muted">기준 Revision {job.base_revision} · {date(job.created_at)}</span>
+          {job.selected_object_id && <code className="object-id">요청 시 선택한 객체 {job.selected_object_id}</code>}
+          {job.candidate && <code className="object-id">기준 IFC SHA-256 {job.candidate.base_sha256}</code>}
           {job.candidate && <p>IFC {candidateStates[job.candidate.status]} · SHA-256 <code>{job.candidate.sha256}</code></p>}
           {job.mode === 'demo' && <p className="muted">고정 예제 시나리오입니다. 모델 호출 없이 요구 사항 전달과 검토를 재현합니다.</p>}
           {job.contract && <><ContractBrief plan={job.contract} />
             <code className="object-id">설계 조건 SHA-256 {job.contract.sha256}</code></>}
           <JobGuidance job={job} />
+          {job.candidate && <MeasuredChanges candidate={job.candidate} />}
           {job.error && <details className="event-details"><summary>상세 오류</summary><pre>{job.error}</pre></details>}
         </div>
         {seen.length > 0 ? <ol className="event-list">{seen.map(event => <TimelineEvent key={event.id} event={event} />)}</ol>
@@ -174,12 +198,12 @@ export function CollaborationPage({ jobs, error, selectedId, onSelect }: Collabo
 
 function AgentCard({ role, job, configuredModel }: { role: Role; job?: Job; configuredModel: string | null }) {
   const calls = job?.model_calls?.[role] ?? 0;
-  const ownEvents = job?.events.filter(event => event.role === role) ?? [];
+  const ownEvents = job?.events?.filter(event => event.role === role) ?? [];
   const model = ownEvents.find(event => event.model)?.model ?? (job?.mode === 'agent' ? null : configuredModel);
   const current = ownEvents.at(-1);
-  const latestResult = ownEvents.filter(event => ['requirements', 'contract', 'proposal', 'review', 'revision_request', 'failed', 'code', 'submit_code', 'repair'].includes(event.kind)).at(-1);
-  const latestIncoming = job?.events.filter(event => event.recipient === role &&
-    ['requirements', 'contract', 'proposal', 'revision_request', 'repair_request', 'review', 'evidence'].includes(event.kind)).at(-1);
+  const latestResult = ownEvents.filter(event => ['intent', 'investigate', 'audit', 'assessment', 'replan', 'requirements', 'contract', 'proposal', 'review', 'revision_request', 'failed', 'code', 'submit_code', 'repair'].includes(event.kind)).at(-1);
+  const latestIncoming = job?.events?.filter(event => event.recipient === role &&
+    ['intent', 'survey', 'investigate', 'audit', 'assessment', 'replan', 'requirements', 'contract', 'proposal', 'revision_request', 'repair_request', 'review', 'evidence'].includes(event.kind)).at(-1);
   const pending = current?.kind === 'request' || current?.kind === 'demo_step';
   const phase: JobStatus = job && (pending || job.status === 'failed' || job.status === 'cancelled')
     ? job.status : current?.kind === 'failed' ? 'failed' : current ? 'completed' : 'queued';
@@ -189,7 +213,7 @@ function AgentCard({ role, job, configuredModel }: { role: Role; job?: Job; conf
 
   return <section className="panel agent-card">
     <PanelHeader icon={icon} title={roles[role]}>
-      {phase === 'failed' && job?.status === 'failed' ? status(phase, job) :
+      {job?.candidate?.status === 'draft' || (phase === 'failed' && job?.status === 'failed') ? status(phase, job) :
         <span className={`status-chip status-${phase}`}>{phase === 'failed' || phase === 'cancelled' ? '요청 ' + statuses[phase] :
           current ? statuses[phase] : '대기'}</span>}
     </PanelHeader>
@@ -204,10 +228,152 @@ function AgentCard({ role, job, configuredModel }: { role: Role; job?: Job; conf
   </section>;
 }
 
+type PublicFields = Record<string, unknown>;
+const record = (value: unknown): value is PublicFields => !!value && typeof value === 'object' && !Array.isArray(value);
+const evidence = (value: unknown) => {
+  if (value == null || value === '') return '기록 없음';
+  if (typeof value === 'string') return value;
+  return JSON.stringify(value);
+};
+
+const strings = (value: unknown): string[] => Array.isArray(value)
+  ? value.filter((v): v is string => typeof v === 'string' && !!v) : [];
+const vector = (value: unknown) => Array.isArray(value) && value.length &&
+  value.every(n => typeof n === 'number' && Number.isFinite(n)) ? value.join(' · ') + ' m' : null;
+const supportedByMeasurement = (facts: PublicFields) => facts.status === 'supported' && strings(facts.checks).length > 0 &&
+  record(facts.values) && Array.isArray(facts.values.objects) && facts.values.objects.some(record);
+
+function Measurement({ item }: { item: PublicFields }) {
+  const op = item.op === 'edit' ? '수정' : item.op === 'delete' ? '삭제' : item.op === 'add' || item.size_m ? '추가' : '대상';
+  const rename = typeof item.original_name === 'string' && item.original_name !== item.name;
+  const details = [
+    ['크기 XYZ', vector(item.size_m)], ['최소 XYZ', vector(item.min_m)],
+    ['이동 XYZ', vector(item.translation_m)], ['배치 원점 XYZ', vector(item.origin_m)],
+    ['Z축 회전', typeof item.rotation_delta_z_deg === 'number' ? item.rotation_delta_z_deg + '°' : null],
+    ['체적', typeof item.volume_m3 === 'number' ? item.volume_m3 + ' ㎥' : null],
+    ['접촉 면적', typeof item.xy_contact_m2 === 'number' ? item.xy_contact_m2 + ' ㎡' : null],
+    ['접촉면 높이 차이', typeof item.gap_m === 'number' ? item.gap_m + ' m' : null],
+  ];
+  return <div className="requirement-object">
+    <b>{op} · {evidence(item.ifc_class)}</b> · {rename && <>{evidence(item.original_name)} → </>}{evidence(item.name)}
+    <div className="requirement-quantities">
+      {details.map(([key, value]) => value && <span key={key}>{key} <b>{value}</b></span>)}
+    </div>
+    <code className="object-id">GlobalId {evidence(item.guid)}</code>
+  </div>;
+}
+
+function IndependentEvidence({ facts }: { facts: PublicFields }) {
+  const checks = strings(facts.checks);
+  const identifiers = strings(facts.guids);
+  const values = record(facts.values) ? facts.values : {};
+  const items = Array.isArray(values.objects) ? values.objects.filter(record) : [];
+  const gaps = vector(values.adjacent_gaps_m);
+  const supported = supportedByMeasurement(facts);
+  const mismatch = facts.status === 'mismatch';
+  return <div className="requirement-measurements">
+    <b>독립 검사</b>{' '}
+    <span className={'status-chip status-' + (supported ? 'completed' : mismatch ? 'failed' : 'queued')}>
+      {supported ? '실측 근거 있음' : mismatch ? '실측 불일치' : '미검증'}
+    </span>
+    {items.length > 0 ? <Measurement item={items[0]} /> : <p>연결된 객체 실측값이 없습니다.</p>}
+    {items.length > 1 && <details className="event-details">
+      <summary>나머지 {items.length - 1}개 객체 실측값</summary>
+      {items.slice(1).map((item, index) => <Measurement key={index} item={item} />)}
+    </details>}
+    {gaps && <p>인접 간격 · {gaps}</p>}
+    <details className="event-details">
+      <summary>검사 ID {checks.length}건 · 대상과 참조 GlobalId {identifiers.length}개 · 전체 실측값</summary>
+      <ul>{checks.map(key => <li key={key}>{checkName(key)} · <code>{key}</code></li>)}</ul>
+      {identifiers.map(id => <code className="object-id" key={id}>{id}</code>)}
+      <pre>{JSON.stringify(values, null, 2)}</pre>
+    </details>
+  </div>;
+}
+
+function RequirementResults({ rows }: { rows: unknown[] }) {
+  return <div className="requirements-evidence">
+    {rows.filter(record).map((row, index) => {
+      const facts = record(row.evidence) ? row.evidence : null;
+      const mismatch = row.status === 'mismatch' || facts?.status === 'mismatch';
+      const met = row.status === 'met' && facts && supportedByMeasurement(facts);
+      return <section key={index}>
+        <div><span className={`status-chip status-${met ? 'completed' : mismatch ? 'failed' : 'queued'}`}>
+          {met ? '충족' : mismatch ? '불일치' : '미검증'}</span> <b>{evidence(row.requirement)}</b></div>
+        <dl>
+          <dt>출처</dt><dd>{evidence(row.source)}</dd>
+          <dt>검사 방법</dt><dd>{evidence(row.method)}</dd>
+        </dl>
+        {facts ? <IndependentEvidence facts={facts} /> : <p>항목별 독립 실측 기록이 없습니다.</p>}
+        <dl>
+          <dt>검토 모델 의견</dt><dd>{evidence(row.observed)}</dd>
+          <dt>검사 한계</dt><dd>{evidence(facts?.limit || row.limit)}</dd>
+        </dl>
+      </section>;
+    })}
+    <p>각 항목의 표시는 종합 판정입니다. 검토 모델의 의견은 해석이며, 구조 안전과 법규·시공 적합성은 별도 검토가 필요합니다.</p>
+  </div>;
+}
+
+function EventEvidence({ kind, data }: { kind: string; data: PublicFields }) {
+  if (kind === 'survey' && Array.isArray(data.objects)) {
+    const offset = typeof data.offset === 'number' ? data.offset : 0;
+    const levels = new Map((Array.isArray(data.levels) ? data.levels.filter(record) : [])
+      .map(level => [level.guid, level.name || level.guid]));
+    const bounds = (v: unknown) => Array.isArray(v) ? v.map(evidence).join(', ') : '미측정';
+    return <details className="event-details">
+      <summary>조회한 IFC 객체와 배치</summary>
+      <div className="table-scroll"><table>
+        <thead><tr><th>객체와 GlobalId</th><th>IFC 분류</th><th>층</th><th>최소 XYZ (m)</th><th>최대 XYZ (m)</th></tr></thead>
+        <tbody>{data.objects.filter(record).map((obj, index) => <tr key={index}>
+          <td>E{offset + index} · {evidence(obj.name)}<code className="object-id">{evidence(obj.guid)}</code></td>
+          <td>{evidence(obj.type)}</td><td>{evidence(levels.get(obj.storey) ?? obj.storey)}</td>
+          <td>{bounds(obj.min)}</td><td>{bounds(obj.max)}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </details>;
+  }
+  if (kind === 'assessment' && Array.isArray(data.requirements)) return <RequirementResults rows={data.requirements} />;
+  if (kind === 'review' && Array.isArray(data.assessments)) {
+    return <details className="event-details">
+      <summary>검토 모델의 항목별 판단</summary>
+      <ol>{data.assessments.filter(record).map((row, i) => <li key={i}>
+        {row.status === 'met' ? '충족' : row.status === 'mismatch' ? '불일치' : '미검증'} · {evidence(row.observed)}
+      </li>)}</ol>
+    </details>;
+  }
+  if (kind === 'investigate' || kind === 'code') {
+    const inquiry = kind === 'investigate';
+    return <>
+      {typeof data.source === 'string' && <details className="event-details" data-source={kind}>
+        <summary>{inquiry ? '조사용 코드 보기' : '생성된 Python 코드'}</summary>
+        {!inquiry && data.environment === 'general-3' && <p>공통 실행기가 격리 VM 안에서 IFC를 열어 model, s 및 검토된 items를 준비하고 아래 코드가 수정한 모델을 저장합니다. 설계 코드는 모델이 작성했습니다.</p>}
+        <pre>{data.source}</pre>
+      </details>}
+      {inquiry && <details className="event-details">
+        <summary>조사 결과와 오류</summary><pre>{evidence(data.error || data.observation)}</pre>
+      </details>}
+    </>;
+  }
+  if (kind === 'execution' && (data.stdout || data.stderr || data.error)) {
+    return <details className="event-details">
+      <summary>설계 코드 실행 출력</summary>
+      <pre>{[data.stdout, data.stderr, data.error].filter(Boolean).map(evidence).join('\n')}</pre>
+    </details>;
+  }
+  if (kind === 'validation' && record(data.checks)) {
+    return <details className="event-details">
+      <summary>독립 검사 항목별 결과</summary>
+      <ul>{Object.entries(data.checks).map(([name, ok]) =>
+        <li key={name}>{checkName(name)} · {ok === true ? '통과' : ok === false ? '미통과' : '미검증'}</li>)}</ul>
+    </details>;
+  }
+  return null;
+}
+
 function TimelineEvent({ event }: { event: AgentEvent }) {
   const payload = event.payload;
-  const code = event.kind === 'code' && payload && typeof payload === 'object' && 'source' in payload &&
-    typeof payload.source === 'string' ? payload.source : null;
+  const elapsed = event.duration_ms ?? (record(payload) && typeof payload.duration_ms === 'number' ? payload.duration_ms : null);
   return <li className="event-item">
     <time className="event-rail" dateTime={event.timestamp}>{time(event.timestamp)}</time>
     <article className="event-body">
@@ -217,8 +383,8 @@ function TimelineEvent({ event }: { event: AgentEvent }) {
         {event.proposal_version != null && event.proposal_version > 0 && <span className="revision-tag">설계안 {event.proposal_version}</span>}
         {event.model && <span className="quiet-tag">{event.model}</span>}
       </header>
-      <p>{eventText(event)}{event.duration_ms != null && <small className="muted"> · {measured(event.duration_ms, 'ms')}</small>}</p>
-      {code && <details className="event-details"><summary>생성된 Python 코드</summary><pre>{code}</pre></details>}
+      <p>{eventText(event)}{elapsed != null && <small className="muted"> · {measured(elapsed, 'ms')}</small>}</p>
+      {record(payload) && <EventEvidence kind={event.kind} data={payload} />}
       {payload != null && <details className="event-details">
         <summary>구조화된 업무 결과</summary><pre>{JSON.stringify(payload, null, 2)}</pre>
       </details>}

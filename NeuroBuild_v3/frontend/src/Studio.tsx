@@ -6,7 +6,7 @@ import { usePoll } from './hooks';
 import { Viewer } from './Viewer';
 import type { BimObject } from './Viewer';
 import { potentialOverlaps } from './previewBounds';
-import { ContractBrief, JobGuidance } from './JobEvidence';
+import { ContractBrief, DraftNotice, JobGuidance, MeasuredChanges } from './JobEvidence';
 
 type Plan = Preview & { revision: number } & (
   | { command: Command; candidate?: never }
@@ -34,6 +34,8 @@ const objectKind: Record<string, string> = {
 };
 const metres = (value: number) => value.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 const rounded = (value: number) => Math.round(value * 1000) / 1000;
+const previewable = (candidate: Candidate) => candidate.authorized &&
+  (candidate.status === 'pending' || candidate.status === 'draft') && Date.parse(candidate.expires_at) > Date.now();
 
 export default function Studio({ project, jobs, session, paused, agentEnabled, statusError, onProject, onRefreshProject, onJobs, onCollaboration }: StudioProps) {
   const [selection, setSelection] = useState<string | null>(null);
@@ -67,8 +69,10 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
   const currentCandidate = candidateJob?.candidate;
   const candidateStatus = candidate && (currentCandidate?.status ?? candidate.status);
   const stale = candidateStatus === 'stale';
+  const isDraft = candidate?.status === 'draft' || candidateStatus === 'draft';
   const agentUnavailable = mode === 'agent' && (!agentEnabled || originalObjects.length === 0 || project.ifc_scene_bound === false);
-  const canSave = !!activePlan && !busy && (!candidate || (agentEnabled && currentCandidate?.authorized &&
+  const canSave = !!activePlan && !busy && !isDraft && (!candidate || (agentEnabled && currentCandidate?.authorized &&
+    !candidate.unverified?.length && !currentCandidate.unverified?.length &&
     currentCandidate.sha256 === candidate.sha256 && candidateStatus === 'pending' && !statusError &&
     (activePlan.contract_sha256 ?? undefined) === candidate.versions.contract &&
     currentCandidate.versions.contract === candidate.versions.contract &&
@@ -127,9 +131,9 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
   async function openCandidate(job: Job) {
     if (lock.current || activePlan) return;
     const proposal = job.candidate;
-    if (!proposal?.authorized || proposal.status !== 'pending' || job.project_id !== project.id ||
+    if (!proposal || !previewable(proposal) || job.project_id !== project.id ||
         job.base_revision !== project.revision || proposal.base_sha256 !== project.ifc_sha256) {
-      setError('현재 Revision에 적용할 수 있는 승인 대기 후보가 없습니다.');
+      setError('현재 Revision에서 열 수 있는 후보나 검토용 초안이 없습니다.');
       return;
     }
     lock.current = true;
@@ -138,7 +142,7 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
     setNotice('');
     try {
       const preview = await request<Preview>(candidatePath(proposal.id));
-      if (preview.ifc_sha256 !== proposal.sha256) throw new Error('미리보기와 검증된 후보의 IFC 해시가 다릅니다.');
+      if (preview.ifc_sha256 !== proposal.sha256) throw new Error('미리보기와 후보의 IFC 해시가 다릅니다.');
       if ((preview.contract_sha256 ?? undefined) !== proposal.versions.contract ||
           job.contract?.sha256 !== proposal.versions.contract) {
         throw new Error('작업 조건과 검증 결과의 해시가 다릅니다. 후보를 다시 요청하세요.');
@@ -182,7 +186,7 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
       if (candidate && reject) {
         await post<Job>(candidatePath(candidate.id) + '/reject', decision);
         setPlan(null);
-        setNotice('후보를 거절했습니다.');
+        setNotice(isDraft ? '검토용 초안을 거절했습니다.' : '후보를 거절했습니다.');
         return;
       }
       const updated = candidate
@@ -278,10 +282,12 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
           void upload(file);
         }} />
         <button className="button" disabled={busy || !!movingJob || !!activePlan} onClick={() => fileInput.current?.click()}><FileUp size={16} /> IFC 불러오기</button>
-        {(!candidate || candidateStatus === 'pending') &&
+        {!isDraft && (!candidate || candidateStatus === 'pending') &&
           <a className="button" href={downloadPath} download><ArrowDownToLine size={16} />
             {candidate ? '후보 IFC 다운로드' : activePlan ? '원본 IFC 다운로드' : '다운로드'}</a>}
-        <button className="button primary" onClick={() => void save()} disabled={!canSave}><Save size={16} /> {candidate ? '후보 승인 및 저장' : 'Revision 저장'}</button>
+        {isDraft
+          ? <span className="status-chip status-queued">검토용 초안 · 저장 불가</span>
+          : <button className="button primary" onClick={() => void save()} disabled={!canSave}><Save size={16} /> {candidate ? '후보 승인 및 저장' : 'Revision 저장'}</button>}
       </div>
     </div>
 
@@ -289,11 +295,12 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
     {notice && <div role="status" className="feedback feedback-success"><Check size={16} /> {notice}<button className="icon-button" type="button" aria-label="알림 닫기" onClick={() => setNotice('')}><X size={15} /></button></div>}
     {statusError && <div className="feedback feedback-error" role="alert">작업 상태 확인 실패 · {statusError}</div>}
     {movingJob && <div role="status" className="feedback feedback-warning">선택한 객체의 이동 결과를 VM에서 검증하고 있습니다.</div>}
+    {isDraft && <div role="status" className="feedback feedback-warning">검토용 초안입니다. 일부 요구사항을 확인하지 못해 현재 Revision에 반영할 수 없습니다.</div>}
     {stale && <div role="alert" className="feedback feedback-warning">현재 Revision이 변경되어 이 후보를 저장할 수 없습니다.
       <button className="button small" onClick={() => { setPlan(null); onRefreshProject(); }}>최신 Revision 열기</button>
     </div>}
     {overlaps && <div role="alert" className="feedback feedback-warning overlap-warning">
-      변경한 객체와 다른 객체의 외접 상자가 {overlaps.count}쌍 겹칩니다. 승인 전에 {overlaps.firstPair}의 실제 간섭 여부를 확인하세요.
+      변경한 객체와 다른 객체의 외접 상자가 {overlaps.count}쌍 겹칩니다. {!isDraft && '승인 전에 '}{overlaps.firstPair}의 실제 간섭 여부를 확인하세요.
     </div>}
     {(activePlan?.warnings ?? project.warnings)?.map(warning => <div className="feedback feedback-warning" key={warning}>{warning}</div>)}
 
@@ -311,27 +318,27 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
             <span className="welcome-icon"><Sparkles size={21} /></span>
             <h3>{mode === 'demo' ? '고정 예제를 실행하세요' : '변경을 요청하세요'}</h3>
             <p>{mode === 'demo' ? '아래에서 단층 배치 또는 가구 이동 예제를 선택하세요.' :
-              mode === 'agent' ? '대상과 치수를 입력하세요. 기존 객체를 바꾸려면 도면에서 선택할 수 있습니다.' :
+              mode === 'agent' ? '원하는 변경을 설명하세요. 기준이 되는 객체는 도면에서 선택할 수 있습니다.' :
                 '가구 이동, 단층 배치 또는 외벽 창문 추가를 요청하세요.'}</p>
           </div> : activeJobs.map(job => <article className="chat-job" key={job.id} data-job={job.id}>
             <div className="chat-meta"><span>{job.direct_move ? '직접 편집' : job.mode === 'agent' ? 'IFC 에이전트' :
               job.mode === 'demo' ? 'DEMO' : '기존 LLM'}</span><time>{date(job.created_at)}</time></div>
             <p className="chat-prompt">{job.prompt}</p>
             <div className="chat-result">
-              <span className={`status-chip status-${job.agent_result_status === 'needs_info' ? 'queued' : job.status}`}>{jobLabel(job)}</span>
+              <span className={`status-chip status-${job.agent_result_status === 'needs_info' || job.candidate?.status === 'draft' ? 'queued' : job.status}`}>{jobLabel(job)}</span>
               <button className="text-button" type="button" onClick={() => onCollaboration(job.id)}>협업 기록 <ArrowRight size={12} /></button>
             </div>
             {job.contract && <ContractBrief plan={job.contract} compact />}
             <JobGuidance job={job} />
-            {job.status === 'failed' && !job.direct_move && job.mode !== 'demo' && agentEnabled &&
+            {(job.status === 'failed' || job.candidate?.status === 'draft') && !job.direct_move && job.mode !== 'demo' && agentEnabled &&
               project.ifc_scene_bound !== false && job.base_revision === project.revision && job.prompt.length <= 2000 &&
               <button className="text-button" type="button" disabled={!!prompt.trim() || jobBusy || !!movingJob || busy || !!activePlan}
                 onClick={() => reviseRequest(job)}>
                 {job.mode === 'live' ? 'IFC 에이전트로 다시 작성' : '원래 요청 보완하기'} <ArrowRight size={12} />
               </button>}
-            {job.candidate && (job.candidate.authorized && job.candidate.status === 'pending' && job.base_revision === project.revision
+            {job.candidate && (previewable(job.candidate) && job.base_revision === project.revision
               ? <button className="button small" type="button" disabled={!agentEnabled || !!movingJob || busy || !!activePlan}
-                onClick={() => void openCandidate(job)}>IFC 후보 미리보기</button>
+                onClick={() => void openCandidate(job)}>{job.candidate.status === 'draft' ? '검토용 초안 미리보기' : 'IFC 후보 미리보기'}</button>
               : <small className="muted">기준 Revision {job.base_revision}</small>)}
             {job.command && <p className="chat-proposal">{proposalText(job.command, originalObjects)}</p>}
             {job.mode === 'demo' && !job.demo_scenario && <small className="muted">이전 DEMO에서 실행한 고정 예제</small>}
@@ -359,7 +366,9 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
           event.preventDefault();
           if (prompt.trim()) void submit({ mode, prompt: prompt.trim(), selected_object_id: original?.id ?? null });
         }}>
-          <span className="chat-context"><Crosshair size={14} />{selected ? selected.name : '선택한 객체 없음'}</span>
+          <div className="chat-context"><Crosshair size={14} />{selected ? selected.name : '선택한 객체 없음'}
+            {selected && !activePlan && <button type="button" className="text-button" onClick={() => setSelection(null)}>선택 해제</button>}
+          </div>
           {mode === 'live' && <button type="button" className="suggestion" onClick={() => setPrompt(original?.movable ? '선택한 가구를 X축으로 +0.5m 이동해 줘.' : '너비 8m, 깊이 6m의 직사각형 단층 개념 배치를 만들어 줘.')}>
             {original?.movable ? '가구 이동 요청 예시' : '단층 배치 요청 예시'} <ArrowRight size={13} />
           </button>}
@@ -420,19 +429,14 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
           <div className="plan-title"><Move size={15} /><h3>변경 계획</h3>{activePlan && <span className="status-chip status-queued">미리보기</span>}</div>
           {activePlan ? <><p>{activePlan.description}</p>
             {activePlan.command?.type === 'create_layout' && originalObjects.length > 0 && <p>승인하면 이 배치가 새 Revision의 전체 도면이 됩니다.</p>}
-            {candidate && <div className="candidate-summary" data-candidate={candidate.id}>
+            {candidate && <div className="candidate-summary" data-candidate={candidate.id} data-status={candidateStatus}>
               <p><strong>{candidateStates[candidateStatus ?? candidate.status]}</strong> · {date(candidate.expires_at)}까지</p>
-              <p>원본 {originalObjects.length}개 → 후보 {objects.length}개 · 독립 검사 {Object.values(candidate.checks).filter(Boolean).length}개 통과</p>
+              {isDraft && <DraftNotice candidate={candidate} />}
+              <p>원본 {originalObjects.length}개 → 후보 {objects.length}개 · {isDraft ? '검사한 항목 중' : '독립 검사'} {Object.values(candidate.checks).filter(Boolean).length}/{Object.keys(candidate.checks).length}개 통과</p>
+              <MeasuredChanges candidate={candidate} />
               {candidateJob?.contract && <ContractBrief plan={candidateJob.contract} />}
               {candidate.changes.height_basis === 'model_origin_assumption' &&
                 <p>배치 가정 · 원본에 층 배치와 표고가 없어 확인된 프로젝트 원점 평면(Z 0m)을 사용했습니다.</p>}
-              {candidate.changes.new_objects?.slice(0, 3).map(item => <p key={item.guid}>
-                {item.ifc_class} 추가 · 실측 {item.size_m.map(metres).join(' × ')} m
-                {item.min_m && <><br />최소 좌표 {item.min_m.map((n, i) => 'XYZ'[i] + ' ' + metres(n)).join(' · ')} m</>}
-              </p>)}
-              {candidate.changes.changes?.slice(0, 3).map(item => <p key={item.guid}>
-                {item.ifc_class} 이동 · {item.translation_m.map((amount, index) => 'XYZ'[index] + ' ' + metres(amount)).join(' / ')} m
-              </p>)}
               <details className="event-details"><summary>변경 내용 및 독립 검사</summary>
                 <code className="object-id">기준 IFC SHA-256 {candidate.base_sha256}</code>
                 <code className="object-id">후보 IFC SHA-256 {candidate.sha256}</code>
@@ -443,8 +447,8 @@ export default function Studio({ project, jobs, session, paused, agentEnabled, s
             </div>}
             <div className="actions plan-actions">
             <button className="button small" disabled={busy} onClick={() => { setPlan(null); setError(''); }}>{candidate ? '닫기' : '취소'}</button>
-            {candidate && <button className="button small" disabled={busy || candidateStatus !== 'pending'} onClick={() => void save(true)}>거절</button>}
-            <button className="button small primary" disabled={!canSave} onClick={() => void save()}><Check size={14} /> 승인 및 저장</button>
+            {candidate && <button className="button small" disabled={busy || !currentCandidate || !previewable(currentCandidate)} onClick={() => void save(true)}>거절</button>}
+            {!isDraft && <button className="button small primary" disabled={!canSave} onClick={() => void save()}><Check size={14} /> 승인 및 저장</button>}
           </div></> : <p>승인 대기 중인 변경이 없습니다.</p>}
         </div>
       </section>

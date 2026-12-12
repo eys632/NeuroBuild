@@ -404,9 +404,12 @@ class Job:
                    contract_sha256=envelope["contract_sha256"]),"design")
         self.persist()
 
+    def linked_program(self, source):
+        return bim_knowledge.LIBRARY + "\n# Model submission follows\n" + source if self.library else source
+
     def execute(self, source, validator):
         self.check()
-        linked = bim_knowledge.LIBRARY + "\n# Model submission follows\n" + source if self.library else source
+        linked = self.linked_program(source)
         rec = dict(attempt=self.attempt, code_sha256=digest(source.encode()),status="pending",
                    executed_sha256=digest(linked.encode()), library_hash=self.result["library_hash"])
         if len(linked.encode())>runner.MAX_CODE:
@@ -415,7 +418,8 @@ class Job:
         (self.path / f"code-{self.attempt}.py").write_bytes(source.encode())
         if self.library:
             (self.path / f"executed-{self.attempt}.py").write_bytes(linked.encode())
-        self.event("design","code",{**rec,"source":source})
+        self.event("design","code",{**rec,"source":source,
+                   "environment":self.result.get("agent_version")})
         self.persist()
         if any(prev["code_sha256"] == rec["code_sha256"] for prev in self.result["attempts"][:-1]):
             rec["status"] = "duplicate_code"
@@ -683,8 +687,9 @@ def placement_policy(extents):
     return policy
 
 
-def run_web_job(*, job_id, request, input_ifc, revision, selected_ids, cancelled, emit):
-    from . import placement_guard, semantic_checks
+def run_web_job(*, job_id, request, input_ifc, revision, selected_ids, cancelled, emit, previous=()):
+    from .open_agent import OpenJob
+    from .store import runtime_dir
     if not re.fullmatch("[a-f0-9]{32}|[a-f0-9-]{36}",job_id):
         raise ValueError("Invalid internal job ID")
     if not 0<len(request.strip())<=2000 or not 0<len(input_ifc)<=runner.MAX_IFC:
@@ -694,12 +699,11 @@ def run_web_job(*, job_id, request, input_ifc, revision, selected_ids, cancelled
     check_isolation()
     case = {"input_ifc":input_ifc,"input_sha256":digest(input_ifc),"selected_ids":selected_ids,
             "revision":revision,"request":request,"conditions":"Respect existing project units, objects and storeys.",
-            "free_placement":free_placement(request, selected_ids),
-            "derive_contract":semantic_checks.parse_request(request,selected_ids) is None}
+            "previous":list(previous)}
     design = LocalModel(os.getenv("NEUROBUILD_DESIGN_MODEL") or "qwen3-coder:30b")
     review = LocalModel(os.getenv("NEUROBUILD_REVIEW_MODEL") or "qwen3:4b")
     for item in (design,review):
         item.identity["options"]=OPTIONS
-    job = Job(case, DATA/"web-jobs", design, 101, job_id=job_id, emit=emit, cancelled=cancelled,
+    job = OpenJob(case, runtime_dir()/"web-jobs", design, 101, job_id=job_id, emit=emit, cancelled=cancelled,
               library=True, structured=design.identity["name"]=="qwen3:4b",attempts=3,reviewer=review)
-    return job.run(placement_guard.validate)
+    return job.run()

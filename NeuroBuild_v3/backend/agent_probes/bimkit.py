@@ -18,6 +18,50 @@ import ifcopenshell.util.unit as _unit
 import numpy as np
 
 
+def _oriented_shell(vertices, faces):
+    """Orient one connected closed manifold without changing its vertices or joining boundaries.
+
+    Preserve the caller's winding for open surfaces and multi-shell inputs (including voids).
+    No assumption of convexity. The independent checker must still measure the written IFC.
+    """
+    rings = [list(face) for face in faces]
+    if not rings:
+        return rings
+    edges = {}
+    for i, loop in enumerate(rings):
+        if len(loop)<3 or len(set(loop))!=len(loop):
+            return rings
+        for a,b in zip(loop,loop[1:]+loop[:1]):
+            edges.setdefault((min(a,b),max(a,b)),[]).append((i,a<b))
+    adjacency = [[] for _ in rings]
+    for links in edges.values():
+        if len(links)!=2:
+            return rings
+        (i,x),(j,y) = links
+        adjacency[i].append((j,x==y))
+        adjacency[j].append((i,x==y))
+    flip, todo = {0:False}, [0]
+    while todo:
+        i = todo.pop()
+        for j, same in adjacency[i]:
+            invert = flip[i] ^ same
+            if j in flip and flip[j]!=invert:
+                raise ValueError("Inconsistent orientation of closed shell")
+            if j not in flip:
+                flip[j]=invert
+                todo.append(j)
+    if len(flip)!=len(rings):
+        return rings
+    oriented = [loop[::-1] if flip[i] else loop for i,loop in enumerate(rings)]
+    points = np.asarray(vertices,dtype=float)
+    points = points - points.mean(axis=0)
+    signed = math.fsum(float(np.dot(points[loop[0]], np.cross(points[a],points[b])))
+                       for loop in oriented for a,b in zip(loop[1:-1],loop[2:]))
+    if not math.isfinite(signed) or abs(signed)<1e-12:
+        raise ValueError("Closed shell has zero or invalid signed volume")
+    return [loop[::-1] for loop in oriented] if signed<0 else oriented
+
+
 def pose(x=0., y=0., z=0., angle_deg=0.):
     """Return 4x4 translation in metres with a right-handed rotation about Z."""
     t = math.radians(angle_deg)
@@ -156,12 +200,30 @@ class Scene:
         return self.extrude(profile,z_max-z_min), pose(x,y,z_min)
 
     def mesh(self, vertices, faces):
-        """Return a representation from local XYZ vertices in metres and outward zero-based face loops."""
+        """Mesh from local XYZ metres and zero-based face loops. Orients a single closed shell outward."""
         xyz = [[float(v) for v in p] for p in vertices]
+        faces = _oriented_shell(xyz, faces)
         return _geometry.add_mesh_representation(self.model, context=self.body, vertices=[xyz], faces=[faces])
 
-    def product(self, ifc_class, name, representation, matrix, container=None):
-        """Create a physical IfcElement at an ABSOLUTE world pose. container determines membership only; features omit it."""
+    def align_min(self, obj, world_min):
+        """Translate any represented product to given world bounding minimum XYZ, preserving rotation."""
+        target = np.asarray(world_min,dtype=float)
+        if target.shape!=(3,) or not np.isfinite(target).all():
+            raise ValueError("world_min must be a finite XYZ in metres")
+        low, _ = self.bounds(obj,world=True)
+        diff = target-low
+        # Keep sub-millimetre tessellation noise from nudging an already precise analytic placement.
+        diff[np.abs(diff)<1e-6]=0.
+        if np.any(diff):
+            self.place(obj, self.translated(self.world(obj), *diff))
+        return obj
+
+    def product(self, ifc_class, name, representation, matrix=None, container=None, *, world_min=None):
+        """Create at a world pose or use world_min=XYZ to align any body's lower bounds. container is membership only."""
+        if matrix is None:
+            if world_min is None:
+                raise ValueError("Provide a world pose or world_min")
+            matrix = pose()
         item = _root.create_entity(self.model, ifc_class=ifc_class, name=name)
         if not item.is_a("IfcElement"):
             raise ValueError("Use a physical IfcElement class with containment or use the native IFC API")
@@ -169,6 +231,8 @@ class Scene:
             _spatial.assign_container(self.model, products=[item], relating_structure=container or self.storey)
         _geometry.assign_representation(self.model, product=item, representation=representation)
         self.place(item, matrix)
+        if world_min is not None:
+            self.align_min(item, world_min)
         return item
 
     def feature(self, host, feature):

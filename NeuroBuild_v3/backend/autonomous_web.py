@@ -194,7 +194,9 @@ def candidate_state(row):
         return row["status"]
     if row["expires_at"] <= now():
         return "expired"
-    return "pending" if row["base_revision"] == row["head"] else "stale"
+    if row["base_revision"] != row["head"]:
+        return "stale"
+    return "draft" if json.loads(row["versions"]).get("stage") == "draft" else "pending"
 
 
 def decorate(db, jobs: list[dict], token: str | None):
@@ -241,6 +243,8 @@ def decorate(db, jobs: list[dict], token: str | None):
                 **{key: json.loads(row[key]) for key in ("checks", "changes", "versions")},
                 "status": candidate_state(row), "authorized": authorized,
             }
+            if candidate_state(row) == "draft" and row["last_result"]:
+                job["candidate"]["unverified"] = json.loads(row["last_result"]).get("unverified", [])
 
 
 def enqueue(project, prompt, selected, http, response, *, session_id=None, direct=None):
@@ -426,11 +430,25 @@ def _emit(job_id, event):
               "evidence": "검토 근거", "repair_request": "수정 요청", "finish": "처리 결과", "request": "작업 요청",
               "correction": "측정값과 수정 사항", "diagnostic_reference": "관련 API 설명", "clarification": "추가 확인",
               "contract": "작업 조건과 검증 기준",
-              "placement_defaults": "작업실 배치 기준"}
+              "placement_defaults": "작업실 배치 기준", "intent":"현재 요청과 대상", "survey":"기준 IFC 실측",
+              "investigate":"격리 조사 코드와 관측", "audit":"원문 대조", "replan":"재계획",
+              "assessment":"요구사항별 실제 근거"}
     workflows.record(job_id, role, event.get("recipient", "system"), kind, labels.get(kind, kind), payload=data,
                      proposal_version=event.get("attempt"), role=role if role != "system" else None,
                      model=data.get("name") if kind == "model" else None, model_call=kind == "model",
                      duration_ms=data.get("duration_ms"), tokens_per_second=data.get("tokens_per_second"))
+
+
+def previous_change(db, project, revision, base):
+    """Only approved, hash-matched facts at this exact head. No previous user text, code, or failed work."""
+    row = db.execute("""SELECT c.changes FROM ifc_candidates c JOIN jobs j ON j.id=c.job_id
+        WHERE j.project_id=? AND c.approved_revision=? AND c.sha256=? AND c.status='approved'""",
+        (project, revision, base)).fetchone()
+    if not row:
+        return []
+    delta=json.loads(row["changes"])
+    return [item["guid"] for k in ("new_objects","changes") for item in delta.get(k,[])
+            if item.get("op")!="delete" and isinstance(item.get("guid"),str)]
 
 
 def execute(job):
@@ -459,7 +477,9 @@ def execute(job):
         from .autonomous_agent import run_web_job
 
         try:
-            result = run_web_job(job_id=job["id"], request=job["prompt"], input_ifc=content,
+            with connect() as db:
+                previous=previous_change(db,job["project_id"],job["base_revision"],job["base_sha256"])
+            result = run_web_job(previous=previous,job_id=job["id"], request=job["prompt"], input_ifc=content,
                                  revision=f"{job['project_id']}@{job['base_revision']}",
                                  selected_ids=[job["selected_object_id"]] if job["selected_object_id"] else [],
                                  cancelled=cancelled, emit=lambda event: _emit(job["id"], event))
@@ -472,9 +492,14 @@ def execute(job):
     if "contract" in result or "contract_sha256" in result:
         record.update(contract=result.get("contract"), contract_sha256=result.get("contract_sha256"))
     try:
-        if result.get("status") != "passed":
+        if result.get("status") not in ("passed","draft"):
             detail = result.get("error") or f"요구사항 검증 미통과 ({result.get('status')})"
             raise HTTPException(422, str(detail)[:2048])
+        if (record.get("contract") or {}).get("version")==2:
+            record.update(review=result["review"],assessment=result["assessment"])
+            if record["status"]=="draft":
+                from .open_agent import public_limit
+                record["unverified"]=public_limit(verdict,record["assessment"])
         publish(job, result, record)
     except HTTPException as exc:
         if record["status"] == "passed":
@@ -482,6 +507,16 @@ def execute(job):
         workflows.record(job["id"], "system", "user", "verdict", "후보 판정",
                          payload={**record, "error": str(exc.detail)[:2048]})
         raise
+
+
+def _eligible(record,base_sha,candidate_sha):
+    verdict=record["validation"]
+    if record["status"]=="draft":
+        return (record.get("contract",{}).get("version")==2 and bool(record.get("unverified"))
+                and not verdict.get("evaluation_error") and verdict.get("input_sha256")==base_sha
+                and verdict.get("candidate_sha256")==candidate_sha and bool(verdict.get("checks"))
+                and all(x is True for x in verdict["checks"].values()))
+    return record["status"]=="passed" and _successful_verdict(verdict,base_sha,candidate_sha)
 
 
 def _successful_verdict(verdict, base_sha, candidate_sha):
@@ -535,6 +570,11 @@ def _public_contract(contract, sha):
     from . import contract_validation, web_contract
 
     summary, assumptions = contract["summary"], contract["assumptions"]
+    if contract.get("version")==2:
+        from . import open_delta
+        if not open_delta.valid_rule(contract["rule"],contract["selected_ids"]) or web_contract.digest(contract)!=sha:
+            raise ValueError("Invalid change contract")
+        return dict(summary=summary,assumptions=assumptions,sha256=sha,rule=contract["rule"],intent=contract["intent"])
     if (not isinstance(summary, str) or not summary.strip() or not isinstance(assumptions, list)
             or not all(isinstance(note, str) and note.strip() for note in assumptions)
             or not isinstance(sha, str) or not re.fullmatch(r"[a-f0-9]{64}", sha)
@@ -564,11 +604,40 @@ def _contract_evidence(rule, selected, verdict):
                     and {"size_m", "min_m", "centroid_m", "volume_m3"} <= item.keys() for item in added))
 
 
+def _confirm_open(db, job_id, job, selected, record, versions, event, code):
+    from . import open_agent, open_delta, open_intent
+    contract=record["contract"]
+    verdict=record["validation"]
+    sha=open_intent.digest(contract)
+    binding=dict(request=job["prompt"],revision=f"{job['project_id']}@{job['base_revision']}",
+        selected_ids=selected,input_sha256=job["base_sha256"],
+        previous=previous_change(db,job["project_id"],job["base_revision"],job["base_sha256"]))
+    proof={r["kind"]:json.loads(r["payload"]) for r in db.execute(
+        """SELECT kind,payload FROM agent_events WHERE job_id=? AND id>? AND
+           kind IN ('review','assessment','validation','execution','code') ORDER BY id""",(job_id,code-1))}
+    if not (binding["input_sha256"]==verdict["input_sha256"] and open_intent.binding(contract,binding)
+            and sha==event["contract_sha256"]==open_intent.digest(event["contract"])
+            and sha==verdict["contract_sha256"]==record["contract_sha256"]==versions["contract"]
+            and versions.get("placement")==verdict["placement_sha256"]
+            and versions["requirements"]==verdict["checker_sha256"]
+            and versions["agent"]==open_agent.VERSION and versions["stage"]==record["status"]
+            and proof["execution"]["job_id"]==versions["producer"]
+            and proof["execution"]["verification"]["status"]=="passed"
+            and proof["validation"]==verdict and proof["review"]==record["review"]
+            and proof["assessment"]==record["assessment"]==open_agent.requirements_review(contract,verdict,record["review"])
+            and record["assessment"]["action"]==record["status"]
+            and open_delta.evidence_valid(contract["rule"],selected,verdict)
+            and record["status"] in ("draft","passed")):
+        raise ValueError("Unbound language or geometry evidence")
+    if record["status"]=="draft" and record["unverified"]!=open_agent.public_limit(verdict,record["assessment"]):
+        raise ValueError("Missing draft limitations")
+
+
 def _check_submission(db, job_id, record, versions, status_code):
     """Bind the original pre-code plan to the checker evidence and the stored approval version."""
     from . import semantic_checks
 
-    job = db.execute("""SELECT j.prompt,j.selected_object_id,a.direct_move,a.base_sha256
+    job = db.execute("""SELECT j.prompt,j.project_id,j.base_revision,j.selected_object_id,a.direct_move,a.base_sha256
         FROM jobs j JOIN ifc_jobs a ON a.job_id=j.id WHERE j.id=?""", (job_id,)).fetchone()
     plans = db.execute("""SELECT id,payload FROM agent_events WHERE job_id=? AND kind='contract'
         ORDER BY id LIMIT 2""", (job_id,)).fetchall()
@@ -587,6 +656,9 @@ def _check_submission(db, job_id, record, versions, status_code):
             event = json.loads(plans[0]["payload"])
             sha = web_contract.digest(contract)
             _public_contract(contract, sha)
+            if contract["version"]==2:
+                _confirm_open(db,job_id,job,selected,record,versions,event,code)
+                return
             if (contract["version"] != 1
                     or not web_contract.valid_binding(contract, job["prompt"], job["base_sha256"], selected)
                     or web_contract.digest(event["contract"]) != sha or event["contract_sha256"] != sha
@@ -611,7 +683,7 @@ def publish(job, result, record):
     from . import workflows
 
     verdict = result["validation"]
-    if not _successful_verdict(verdict, job["base_sha256"], result["candidate_sha256"]):
+    if not _eligible(record,job["base_sha256"],result["candidate_sha256"]):
         raise HTTPException(422, "독립 판정의 필수 검사가 누락되었거나 기준 IFC가 다릅니다.")
     producer = result["runner"]["job_id"]
     checker = verdict["checker_job_id"]
@@ -628,6 +700,9 @@ def publish(job, result, record):
         versions["placement"] = verdict["placement_sha256"]
     if "contract_sha256" in record:
         versions["contract"] = record["contract_sha256"]
+    if (record.get("contract") or {}).get("version")==2:
+        from .open_agent import VERSION
+        versions.update(stage=record["status"],producer=producer,agent=VERSION)
     candidate_id = uuid4().hex
     expires = (datetime.now(timezone.utc) + TTL).isoformat(timespec="milliseconds")
     with connect() as db:
@@ -647,7 +722,7 @@ def publish(job, result, record):
              producer, checker, json.dumps(verdict["checks"]), json.dumps(verdict["measurements"], allow_nan=False),
              json.dumps(versions)))
         db.execute("UPDATE jobs SET status='completed',finished_at=? WHERE id=?", (now(), job["id"]))
-        workflows.add_event(db, job["id"], "system", "user", "completed", "독립 검증 통과 · 승인 대기",
+        workflows.add_event(db, job["id"], "system", "user", "completed", "검토용 초안 · 승인 불가" if record["status"]=="draft" else "독립 검증 통과 · 승인 대기",
                             payload={"candidate_id": candidate_id, "sha256": result["candidate_sha256"],
                                      "scene_sha256": scene_hash, "expires_at": expires,
                                      "project_id": job["project_id"], "base_revision": job["base_revision"],
@@ -674,7 +749,9 @@ def _candidate(db, candidate_id, token, decision=None, *, approving=False):
     if decision and (decision.project_id, decision.base_revision, decision.sha256) != (
             row["project_id"], row["base_revision"], row["sha256"]):
         raise HTTPException(409, "후보의 프로젝트, 기준 Revision 또는 IFC 해시가 다릅니다.")
-    if state != "pending" and (decision or state != "approved"):
+    if state=="draft" and approving:
+        raise HTTPException(409,"일부 조건이 미검증인 초안은 승인할 수 없습니다.")
+    if state not in ("pending","draft") and (decision or state != "approved"):
         raise HTTPException(409, f"후보를 사용할 수 없습니다 ({state}).")
     # Compare the candidate projection to the original approval evidence. This
     # catches missing/changed rows after a partial restore or accidental edit.
@@ -684,9 +761,10 @@ def _candidate(db, candidate_id, token, decision=None, *, approving=False):
                ORDER BY id""", (row["job_id"],))}
         verdict = events["verdict"]["validation"]
         binding = events["completed"]
-        if (events["verdict"]["status"] != "passed"
+        if (events["verdict"]["status"] != ("draft" if state=="draft" else "passed")
+                or binding["versions"].get("producer",row["runner_id"])!=row["runner_id"]
                 or events["verdict"]["candidate_sha256"] != row["sha256"]
-                or not _successful_verdict(verdict, row["base_sha256"], row["sha256"])
+                or not _eligible(events["verdict"],row["base_sha256"],row["sha256"])
                 or verdict["checker_job_id"] != row["checker_id"]
                 or verdict["checker_sha256"] != binding["versions"]["requirements"]
                 or verdict["checks"] != json.loads(row["checks"])
@@ -695,7 +773,7 @@ def _candidate(db, candidate_id, token, decision=None, *, approving=False):
                 or any(binding[k] != row[k] for k in ("sha256", "scene_sha256", "runner_id", "checker_id",
                                                        "project_id", "base_revision", "expires_at"))):
             raise ValueError("Candidate and event data differ")
-        if state == "pending" and (approving or decision is None):
+        if state in ("pending","draft") and (approving or decision is None):
             _check_submission(db, row["job_id"], events["verdict"], binding["versions"], 409)
             if approving and decision.contract_sha256 != binding["versions"].get("contract"):
                 raise HTTPException(409, "미리보기에서 확인한 설계 조건의 해시가 다릅니다.")
@@ -729,6 +807,8 @@ def preview(candidate_id: str, http: Request, response: Response):
 def download(candidate_id: str, http: Request):
     with connect() as db:
         row = _candidate(db, candidate_id, http.cookies.get(COOKIE))
+        if candidate_state(row)=="draft":
+            raise HTTPException(409, "검토용 초안은 미리보기만 가능합니다.")
         _, content = _bound(row)
     return Response(content, media_type="application/octet-stream", headers={
         "Content-Disposition": f'attachment; filename="candidate-{row["id"]}.ifc"', "Cache-Control": "no-store"})

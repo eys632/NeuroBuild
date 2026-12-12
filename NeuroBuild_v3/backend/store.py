@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def frontend_dir() -> Path:
     """Keep the active studio's static files intact during side-by-side evaluation."""
+    if os.environ.get("NEUROBUILD_GENERAL_BUILD") == "1":
+        return ROOT / "runtime/generalization/ui-v2"
     if os.environ.get("NEUROBUILD_REVIEW_BUILD") == "1":
         return ROOT / "runtime/web-reassessment/frontend-dist"
     return ROOT / "frontend/dist"

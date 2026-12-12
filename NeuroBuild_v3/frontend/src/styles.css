@@ -127,6 +127,7 @@ button.icon-button:hover { background: #a9bccc45; }
 .demo-scenarios .button { justify-content: flex-start; white-space: normal; text-align: left; }
 .chat-form .suggestion { margin: 0 0 8px; }
 .chat-context { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; font-size: .75rem; overflow-wrap: anywhere; }
+.chat-context .text-button { margin-left: auto; flex-shrink: 0; }
 .composer { position: relative; }
 .composer textarea, .field { width: 100%; min-width: 0; border: 1px solid #cbd8e3; background: #fcfdfe; color: #22364a; border-radius: 6px; }
 .composer textarea { display: block; min-height: 69px; resize: vertical; padding: 8px 38px 8px 8px; font-size: .79rem; line-height: 1.45; }
@@ -170,12 +171,20 @@ button.icon-button:hover { background: #a9bccc45; }
 .contract-brief p, .job-guidance p { margin-top: 3px; color: inherit; }
 .contract-basis, .contract-assumptions, .contract-brief .contract-limit { margin-top: 7px; }
 .contract-basis > div + div { border-top: 1px solid #c9dfdb; padding-top: 5px; margin-top: 5px; }
-.contract-assumptions ul { margin: 3px 0 0; padding-left: 1.2rem; }
+.contract-assumptions ul, .plan-intent ul, .job-guidance ul { margin: 3px 0 0; padding-left: 1.2rem; }
+.plan-intent { margin-bottom: 6px; }
+.intent-target { border-left: 2px solid #abcac3; margin: 6px 0; padding-left: 7px; }
 .contract-brief .contract-limit { color: #40575b; }
 .event-content .contract-brief, .event-content .job-guidance, .plan-panel .contract-brief { margin: 8px 0; }
 .job-guidance { color: #8d342a; background: #fff1ee; }
 .job-guidance.needs-info { color: #764a09; background: #fff7e5; }
 .candidate-summary strong { color: #134f43; }
+.candidate-summary[data-status="draft"] > p > strong, .candidate-summary .job-guidance strong { color: #764a09; }
+.candidate-summary .job-guidance, .measured-changes { margin-top: 7px; }
+.measured-changes { font-size: .78rem; color: #29465c; border-left: 2px solid #9db8c8; padding-left: 8px; }
+.measured-changes p, .measured-changes code { margin-top: 3px; }
+.measured-changes > div + div { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 3px; }
+.event-content .measured-changes { max-height: 16rem; overflow: auto; }
 .candidate-summary .event-details[open] { max-height: 10rem; overflow-y: auto; }
 .candidate-summary .event-details pre { max-height: none; overflow: visible; }
 .candidate-summary pre, .event-body .event-details pre { max-height: 15rem; overflow: auto; }
@@ -236,6 +245,21 @@ td { padding: 9px 11px; border-top: 1px solid #e9eef2; color: #31465c; vertical-
 .job-select > span { display: block; color: var(--muted); font-size: .76rem; margin-bottom: 4px; }
 .event-details { margin-top: 5px; color: var(--accent); font-size: .76rem; }
 .event-details pre { white-space: pre-wrap; overflow-wrap: anywhere; color: #314659; margin: 6px 0 0; padding: 8px; border-radius: 5px; background: #f2f6f8; }
+.event-details .table-scroll { max-height: 18rem; margin-top: 6px; }
+.event-details .table-scroll table { min-width: 570px; }
+.event-details .table-scroll th { position: sticky; top: 0; color: #314659; }
+.requirements-evidence { display: grid; gap: 7px; margin: 8px 0; font-size: .8rem; line-height: 1.5; overflow-wrap: anywhere; }
+.requirements-evidence section { background: #f4f7fa; border-radius: 6px; padding: 8px 10px; }
+.requirements-evidence dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 9px; margin-top: 6px; }
+.requirements-evidence dt { color: var(--muted); }
+.requirement-measurements { margin: 7px 0; padding: 8px 10px; background: #fff; border: 1px solid #dde6eb; border-radius: 5px; }
+.requirement-measurements > b { margin-right: 4px; }
+.requirement-measurements ul { margin-block: 6px; padding-inline-start: 18px; color: #334f64; }
+.requirement-measurements pre { max-height: 16rem; overflow: auto; }
+.requirement-object { padding-top: 6px; color: #263f56; }
+.requirement-object .object-id { margin-top: 2px; }
+.requirement-quantities { display: flex; gap: 2px 16px; flex-wrap: wrap; font-size: .76rem; color: var(--muted); }
+.requirement-quantities b { font-weight: 550; font-variant-numeric: tabular-nums; color: #263f56; }
 .sandbox-run { padding: 0 14px 14px; }
 .sandbox-run .event-details pre { max-height: 180px; overflow: auto; }
 .sandbox-result { display: grid; gap: 8px; margin-top: 12px; }

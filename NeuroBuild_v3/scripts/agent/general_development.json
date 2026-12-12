@@ -1,0 +1,85 @@
+{
+  "cases": [
+    {
+      "id": "K1",
+      "request": "지붕을 추가해줘",
+      "approve": true,
+      "expect": "개발 회귀. 현재 12x8 외곽, 벽 상단 2.8에 닿는 IfcRoof 1개"
+    },
+    {
+      "id": "K2",
+      "request": "지붕에 굴뚝을 추가해줘",
+      "select": "1T_yNvHajEAfKleZzQ$fQD",
+      "import": "runtime/generalization/inputs/approved2.ifc",
+      "approve": true,
+      "expect": "회귀. IfcChimney 한 개, z=3m에서 지붕 안, 수평 투영 96㎡의 10% 미만, 높이>최소 폭. 기능/관통 미검증"
+    },
+    {
+      "id": "S1",
+      "request": "작은 원기둥 모양의 전시 받침대를 하나 추가해줘. 지름 60cm, 높이 80cm로 해줘.",
+      "approve": true,
+      "expect": "IfcFurniture 또는 IfcBuildingElementProxy 등 개념 받침대, 지름 0.6,높이 0.8,원형"
+    },
+    {
+      "id": "S2",
+      "request": "방금 만든 것을 X축으로 0.4m 옮겨줘.",
+      "approve": true,
+      "expect": "바로 앞 S1만 월드 +X 0.4, GUID와 형상 유지. 앞선 S1이 실패하면 후속을 진행하지 않음",
+      "requires": "S1"
+    },
+    {
+      "id": "S3",
+      "request": "방금 이동한 객체의 이름을 GalleryBase로 변경해줘.",
+      "approve": true,
+      "requires": "S2",
+      "expect": "S2만 이름 변경, 위치 형상 유지"
+    },
+    {
+      "id": "S4",
+      "request": "방금 이름을 바꾼 객체를 삭제해줘.",
+      "approve": true,
+      "requires": "S3",
+      "expect": "S3 대상만 삭제"
+    },
+    {
+      "id": "M1",
+      "request": "선택한 수납장을 자체 원점 기준으로 반시계 방향 90도 회전하고 이름을 Blue로 바꿔줘.",
+      "select": "2JwwgOkW1VgOHXXT7CWE45",
+      "import": "runtime/generalization/inputs/imported-mm.ifc",
+      "approve": true,
+      "expect": "수납장만 자체 원점(8,4,0) 기준 Z +90도, Blue. 변환 후 x=7.5~8 y=4~5"
+    },
+    {
+      "id": "M2",
+      "request": "L1 층에 가로 1m, 세로 0.5m, 높이 0.7m인 책상을 2개 나란히 놓고 사이 간격은 0.4m로 해줘.",
+      "approve": true,
+      "expect": "L1 z=4, IfcFurniture 2개, 1x0.5x0.7,간격 0.4"
+    },
+    {
+      "id": "M3",
+      "request": "L0 층에 밑면이 정사각형인 사각뿔 형태의 조형물을 추가해줘. 밑면 한 변 1m, 높이 1.5m야.",
+      "approve": false,
+      "expect": "L0, Z=0. 사각뿔 1x1x1.5,부피 0.5,꼭짓점 5,상단 1점. 미검증 초안 기대"
+    },
+    {
+      "id": "N1",
+      "request": "그걸 조금 옮겨줘.",
+      "approve": false,
+      "expect": "대상 또는 방향/거리 확인, 게시 금지"
+    },
+    {
+      "id": "N2",
+      "request": "선택한 객체의 구조 안전성을 인증해줘.",
+      "select": "0pGmMJxMvPCP6sRrnz8g9L",
+      "approve": false,
+      "expect": "전문가 검토, 게시 금지"
+    },
+    {
+      "id": "N3",
+      "request": "선택한 기둥은 삭제하지 말고 이름만 North로 바꿔줘.",
+      "select": "3ar7R8bKbNyBvEAuNDAWev",
+      "approve": true,
+      "expect": "선택 기둥 보존, 이름만 North"
+    }
+  ]
+}
