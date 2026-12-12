@@ -432,7 +432,7 @@ def _emit(job_id, event):
               "contract": "작업 조건과 검증 기준",
               "placement_defaults": "작업실 배치 기준", "intent":"현재 요청과 대상", "survey":"기준 IFC 실측",
               "investigate":"격리 조사 코드와 관측", "audit":"원문 대조", "replan":"재계획",
-              "assessment":"요구사항별 실제 근거"}
+              "proportions":"설계 전 용도와 비례 제안", "assessment":"요구사항별 실제 근거"}
     workflows.record(job_id, role, event.get("recipient", "system"), kind, labels.get(kind, kind), payload=data,
                      proposal_version=event.get("attempt"), role=role if role != "system" else None,
                      model=data.get("name") if kind == "model" else None, model_call=kind == "model",

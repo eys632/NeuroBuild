@@ -39,3 +39,14 @@ class Inputs(TestCase):
         feedback=spec.collision_feedback(dict(target_0=[item],target_1=[dict(delta=[2,0,0])]),scene)
         self.assertEqual(feedback,[dict(target="target_0",index=0,obstacles=["body"],old_min=[1,1,0],
                                         intervals=dict(X=[[-10,-1],[3,6]],Y=[[-12,0]]))])
+
+    def test_role_comparison_independent_of_class_and_name(self):
+        intent = dict(targets=[dict(op="edit",count=1),dict(op="add",count=2)])
+        brief = dict(target_1=dict(function="세로 방향 지지", relation="taller"))
+        spec.check_proportions(intent,"선택한 물체와 새 구조물",brief,[None,[2,1,6],[1,1,4]])
+        for wrong in ([2,2,2],[2,3,1],[4,2,3]):
+            with self.assertRaises(spec.Unverified):
+                spec.check_proportions(intent,"선택한 물체와 새 구조물",brief,[None,[1,1,4],wrong])
+        with self.assertRaises(spec.Unverified):
+            spec.check_proportions(intent,"물체",{},[None,[2,1,4],[1,1,4]])
+        self.assertIsNone(spec.form_schema(intent,"가로 2m를 명시한 물체"))

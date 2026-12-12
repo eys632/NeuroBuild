@@ -151,7 +151,7 @@ def settings():
     http = {k.value: ast.literal_eval(v) for k, v in zip(body.keys, body.values)
             if k.value in ("keep_alive", "stream")}
     prompts = {name: digest(getattr(mod, name).encode()) for mod, names in (
-        (open_agent, ("IMPLEMENT", "RETHINK")), (open_intent, ("READ_INTENT", "PLAN_CHANGE", "CHECK", "JUDGE")),
+        (open_agent, ("IMPLEMENT", "RETHINK")), (open_intent, ("READ_INTENT", "PLAN_CHANGE", "CHECK", "JUDGE", "PROPORTIONS")),
         (open_survey, ("EXPLORE", "SOLVE"))) for name in names}
     return dict(agent=open_agent.VERSION, contract=open_intent.VERSION, budget=core.LIMITS,
                 options=dict(core.OPTIONS, seed=ast.literal_eval(job.args[3])), web=kwargs,

@@ -68,6 +68,14 @@ def requirements_review(contract, verdict, review):
             row["status"]="mismatch"
         elif facts["status"]!="supported" and row["status"]=="met":
             row["status"]="unverified"
+    if contract.get("version")==spec.VERSION and contract.get("proportions"):
+        sizes=[None]*len(contract["rule"]["items"])
+        for obj in verdict["measurements"]["new_objects"]:
+            sizes[obj["product_index"]]=obj["size_m"]
+        try:
+            spec.check_proportions(contract["intent"],contract["request"],contract["proportions"],sizes)
+        except Unverified as exc:
+            rows[0].update(status="mismatch",limit=str(exc))
     statuses = {r["status"] for r in rows}
     if (not all(review[k] for k in ("role_consistent","shape_consistent","unchanged_others"))
             or "mismatch" in statuses or review["action"]=="revise"):
@@ -174,6 +182,20 @@ class OpenJob(Job):
         except Unverified as exc:
             raise Stopped("unverified",str(exc)) from exc
 
+    def proportions(self,facts,intent):
+        schema=spec.form_schema(intent,self.case["request"])
+        if not schema:
+            return {}
+        objects,_=spec.indices(facts)
+        terms={f"target_{i}":dict(quote=t["quote"],reference=objects.get(t["reference"]))
+               for i,t in enumerate(intent["targets"]) if t["op"]=="add"}
+        forms=self.structured_call("proportions",spec.PROPORTIONS,
+                    dict(request=self.case["request"],terms=terms,world_m=spec.measured_context(facts)),schema,800)
+        self.event("review","proportions",forms,"design")
+        if any(v["relation"]=="unknown" or not v["function"].strip() for v in forms.values()):
+            raise Stopped("needs_info","추가할 물체의 용도와 원하는 대략적인 비례를 알려 주세요.")
+        return forms
+
     def prepare(self,facts,intent):
         # Keep speculative descriptions in the intent event. Only verbatim clauses form acceptance criteria.
         intent=dict(intent,requirements=spec.clauses(self.case["request"]))
@@ -195,6 +217,9 @@ class OpenJob(Job):
         if ctx["observations"][0]["status"]!="succeeded":
             ctx["observations"].append(open_survey.investigate(self,ctx))
         schema=spec.schema_for(intent,self.case["request"])
+        forms=self.proportions(facts,intent)
+        if forms:
+            ctx["physical_proportions"]=forms
         issue=""
         for step in range(3):
             self.check()
@@ -218,6 +243,7 @@ class OpenJob(Job):
                 self.result["plans"].append(plan)
                 self.event("design","plan",plan,"review")
                 rule=spec.compile_rule(self.case,facts,intent,plan)
+                spec.check_proportions(intent,self.case["request"],forms,[s.get("size") for s in rule["items"]])
                 audit=self.structured_call("audit",spec.CHECK,
                     dict(spec.anchors(self.case,facts),original_clauses=spec.clauses(self.case["request"]),
                          references={k:objects[k] for k in keys},
@@ -246,6 +272,8 @@ class OpenJob(Job):
                     keys=focus(intent)
                     ctx["references"]={k:objects[k]["guid"] for k in keys}
                     schema=spec.schema_for(intent,self.case["request"])
+                    forms=self.proportions(facts,intent)
+                    ctx["physical_proportions"]=forms
                 if step and len(self.result["plans"])>=2 and self.result["plans"][-2]==self.result["plans"][-1]:
                     raise Stopped("mismatch","동일한 미검증 계획을 반복했습니다. "+issue)
                 if self.result["plans"]:
@@ -253,7 +281,7 @@ class OpenJob(Job):
         else:
             raise Stopped("mismatch","실행 전 원문 대조에서 계획을 보류했습니다. "+str(issue)[:320])
         contract={k:self.case[k] for k in ("request","selected_ids","revision","input_sha256","previous")}
-        contract.update(version=spec.VERSION,summary=intent["goal"],assumptions=spec.public_assumptions(rule),
+        contract.update(version=spec.VERSION,summary=intent["goal"],assumptions=spec.public_assumptions(rule)+spec.form_assumptions(forms),proportions=forms,
                         survey=facts,proposal=plan,intent=intent,rule=rule,audit=audit)
         spec.requirements(contract)
         if not spec.binding(contract,self.case):

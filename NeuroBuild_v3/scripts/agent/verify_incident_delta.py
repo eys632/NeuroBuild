@@ -65,11 +65,17 @@ def preflight():
     reference, positive, _ = archives["trial-b-K2"]
     proof = reference["attempts"][-1]["validation"]
     ensure(reference["contract"]["revision"] == reference["revision"]
-           and delta.evidence_valid(reference["contract"]["rule"], reference["selected_ids"], proof)
+           # This archived proof is pinned to the former checker by the immutable file digest above.
+           # It cannot authorize publication now. Rebind the original guest records, then run the new checker.
+           and proof["checker_sha256"]=="bdb08cd820c97bbf4b788083793cdfbcc46dce8b1ce63fcae25333fabf31fa07"
+           and delta._matches_guest_records(reference["contract"]["rule"], proof)
+           and proof["rule_sha256"]==delta.rule_digest(reference["contract"]["rule"],reference["selected_ids"])
+           and delta.required_checks(reference["contract"]["rule"])<=proof["checks"].keys()
+           and all(v is True for v in proof["checks"].values())
            and positive == assess.read(K2 / "preview.ifc"), "Unbound reference proposal")
     ensure(len({blob for _, blob, _ in archives.values()}) == len(archives), "Repeated candidate")
     case = dict(binding, input_ifc=source, contract=reference["contract"],
-                contract_sha256=reference["contract_sha256"], checker_sha256=proof["checker_sha256"])
+                contract_sha256=reference["contract_sha256"], checker_sha256=delta.checker_digest())
     return spec, case, base, archives
 
 
