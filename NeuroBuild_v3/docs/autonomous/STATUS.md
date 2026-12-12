@@ -1,3 +1,12 @@
+# 2026-12-12 15:16 KST · 10 · 고정 후보와 사용자 독립 평가 대기
+
+[범용 Agent 개발 기록](generalization/STATUS.md)
+
+로컬 소스 5ce2b7a와 release.json에 모델·프롬프트·검증기·빌드·격리 증거를 고정했다. 새 작업실은 http://127.0.0.1:8083/#studio 이다. 공개 시험은 정상 7/9 저장과 재열기, 부정 2/2 차단, 자유 형상 초안 0/1, 별도 연속 시험 4/4였다. 실제 요청 재현본은 지름 2m의 막힌 입체여서 실용성을 확인하지 못했다. 삭제와 바닥 생성의 부당 반려, 간격 계획 실패도 남았다. 기존 DB 4개 27개 테이블 내용이 보존됐다. 실무 일반화 성능 및 전체 서비스 완료 판정은 보류한다.
+
+아래 내용은 이전 작업 이력이다.
+
+<!-- generalization -->
 # 2026-12-12 08:29 KST · 웹 작업실 실사용 재검토 · partial
 
 [8082 수정판](http://127.0.0.1:8082/#studio) · [실패 조사](reports/web_incident.md) · [개발용 시험 기준](reports/web_protocol.md) · [독립 검사](reports/web_guest.md) · [실험 결과](reports/web_reassessment.md) · [운영 방법](OPERATIONS.md)
