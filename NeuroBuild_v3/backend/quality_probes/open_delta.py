@@ -179,7 +179,12 @@ def describe_solid(mesh, plan, straight):
     outline = plan.simplify(1e-7, preserve_topology=True)
     parts = [outline] if outline.geom_type == "Polygon" else list(getattr(outline, "geoms", ()))
     regions = [p for p in parts if p.geom_type == "Polygon"]
+    xyz=np.unique(np.round(mesh.points,7),axis=0)
     return dict(vertical_simple_prism=bool(straight),
+                tessellated_vertices=len(xyz),
+                lowest_vertices=int(np.sum(np.abs(xyz[:,2]-mesh.low[2])<1e-6)),
+                highest_vertices=int(np.sum(np.abs(xyz[:,2]-mesh.high[2])<1e-6)),
+                vertices_m=rounded(xyz) if len(xyz)<=12 else [],
                 box_volume_ratio=round(mesh.volume / float(np.prod(mesh.size)), 7),
                 xy_regions=len(regions), xy_outer_vertices=sum(len(p.exterior.coords) - 1 for p in regions),
                 xy_through_holes=sum(len(p.interiors) for p in regions),
@@ -229,6 +234,18 @@ def addition_evidence(product, mesh, plan, straight, mass, spec, elements, cache
     return facts, details
 
 
+def representation_types(product):
+    """Read schema type names from Body items, never IFC labels. A mesh is only a tessellation."""
+    result=set()
+    for representation in getattr(product.Representation,"Representations",()):
+        if str(representation.RepresentationIdentifier).lower()!="body":
+            continue
+        for item in representation.Items:
+            profile=getattr(item,"SweptArea",None)
+            result.add((item.is_a(),profile.is_a() if profile is not None else ""))
+    return [dict(geometry=kind,profile=profile) for kind,profile in sorted(result)[:12]]
+
+
 def examine_additions(added, specs, elements, facts):
     """One-to-one matching, independent of STEP order. Keep failed pair diagnostics."""
     facts["exact_new_element_count"] = len(added) == len(specs)
@@ -242,6 +259,7 @@ def examine_additions(added, specs, elements, facts):
         rows.append(dict(guid=product.GlobalId, ifc_class=product.is_a(), name=str(product.Name or "")[:60],
                          min_m=rounded(mesh.low), size_m=rounded(mesh.size), centroid_m=rounded(mass),
                          volume_m3=mesh.volume, projected_m2=round(plan.area, 8),
+                         body_types=representation_types(product),
                          observed_shape=describe_solid(mesh, plan, straight)))
         comparisons.append({i: addition_evidence(product, mesh, plan, straight, mass, spec, elements, cache)
                             for i, spec in specs.items()})
