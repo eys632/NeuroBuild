@@ -1,0 +1,351 @@
+diff --git a/backend/bim.py b/backend/bim.py
+--- a/backend/bim.py
++++ b/backend/bim.py
+@@ -62,6 +62,7 @@
+     model_config = ConfigDict(extra="forbid")
+     base_revision: Annotated[int, Field(ge=1, strict=True)]
+     command: Command
++    replace_existing_layout: bool = Field(default=False, strict=True)
+
+
+ def _layout_id(project_id: str, revision: int, key: str) -> str:
+@@ -347,6 +348,10 @@
+ @router.post("/projects/{project_id}/commit")
+ def commit_change(project_id: str, change: ChangeRequest) -> dict[str, Any]:
+     project = get_project(project_id)
++    _check_revision(project["revision"], change.base_revision)
++    if (isinstance(change.command, CreateLayoutCommand) and (project["objects"] or project.get("ifc_native"))
++            and not change.replace_existing_layout):
++        raise HTTPException(422, "전체 배치 교체를 확인해야 새 Revision에 저장할 수 있습니다.")
+     snapshot, content = _plan(project, change)
+     command = change.command
+     if isinstance(command, MoveCommand):
+diff --git a/backend/workflows.py b/backend/workflows.py
+--- a/backend/workflows.py
++++ b/backend/workflows.py
+@@ -61,6 +61,7 @@
+     selected_object_id: str | None = Field(default=None, max_length=80)
+     mode: Literal["demo", "live", "agent"] = "demo"
+     demo_scenario: DemoScenario | None = None
++    layout_only: bool = Field(default=False, strict=True)
+     session_id: str | None = Field(default=None, max_length=80)
+
+
+@@ -219,10 +220,27 @@
+     return event
+
+
+-def job_view(row, model_calls: dict, events: list[dict] | None = None) -> dict:
++LAYOUT_CONFIRMATION = (
++    "기존 LLM이 전체 배치를 선택했지만 이번 요청에는 도면 교체 동의가 없습니다. "
++    "전체를 새로 만들 때만 ‘단층 전체 배치 요청’을 사용하세요."
++)
++
++
++def user_requested_layout(db, job_id: str) -> bool:
++    return db.execute(
++        "SELECT 1 FROM agent_events WHERE job_id=? AND sender='user' AND kind='legacy_layout_request' LIMIT 1",
++        (job_id,),
++    ).fetchone() is not None
++
++
++def job_view(db, row, model_calls: dict, events: list[dict] | None = None) -> dict:
+     result = dict(row)
+     if result["command"] is not None:
+         result["command"] = json.loads(result["command"])
++        if (result["mode"] == "live" and result["command"].get("type") == "create_layout"
++                and not user_requested_layout(db, result["id"])):
++            # Preserve the historical event trail but never republish an unconfirmed replacement.
++            result.update(command=None, legacy_blocked=True)
+     result["events"] = events or []
+     result["model_calls"] = {role: model_calls.get(role, 0) for role in ("design", "review")}
+     return result
+@@ -246,7 +264,7 @@
+             WHERE model_call = 1 GROUP BY job_id, role
+         """):
+             model_calls.setdefault(row["job_id"], {})[row["role"]] = row["calls"]
+-        jobs = [job_view(row, model_calls.get(row["id"], {})) for row in rows]
++        jobs = [job_view(db, row, model_calls.get(row["id"], {})) for row in rows]
+         autonomous_web.decorate(db, jobs, http.cookies.get(autonomous_web.COOKIE))
+         return jobs
+
+@@ -266,13 +284,15 @@
+         )]
+         calls = {role: sum(event["model_call"] and event["role"] == role for event in events)
+                  for role in ("design", "review")}
+-        job = job_view(entry, calls, events)
++        job = job_view(db, entry, calls, events)
+         autonomous_web.decorate(db, [job], token)
+         return job
+
+
+ @router.post("/jobs", status_code=202)
+ def submit_job(request: SubmitJob, http: Request, response: Response) -> dict:
++    if request.layout_only and request.mode != "live":
++        raise HTTPException(422, "전체 배치 요청 옵션은 기존 LLM 전용입니다.")
+     if request.mode == "demo":
+         if request.demo_scenario is None or request.prompt is not None:
+             raise HTTPException(422, DEMO_REQUEST_HELP)
+@@ -308,6 +328,9 @@
+             db.execute("INSERT INTO local_job_owners VALUES (?,?)", (job_id, autonomous_web.owner_hash(token)))
+         summary = "고정 시나리오 DEMO 요청 접수" if request.mode == "demo" else "Ollama 모델 요청 접수"
+         add_event(db, job_id, "user", "system", "queued", summary)
++        if request.layout_only:
++            add_event(db, job_id, "user", "system", "legacy_layout_request",
++                      "단층 전체 배치만 요청했습니다. 교체 저장은 별도 승인이 필요합니다.")
+     wake.set()
+     return job_detail(job_id, token)
+
+@@ -401,19 +424,24 @@
+         db.execute("BEGIN IMMEDIATE")
+         if command is not None:
+             revisions = db.execute("""
+-                SELECT j.base_revision, p.revision FROM jobs j
++                SELECT j.base_revision, j.mode, p.revision FROM jobs j
+                 JOIN projects p ON p.id = j.project_id WHERE j.id = ?
+             """, (job_id,)).fetchone()
+             if revisions["base_revision"] != revisions["revision"]:
+                 command = None
+                 error = STALE_REVISION
++            elif revisions["mode"] == "live" and (
++                (command.get("type") == "create_layout") != user_requested_layout(db, job_id)
++            ):
++                command = None
++                error = "사용자가 선택한 변경 범위와 달라 제안을 차단했습니다."
+         status = "failed" if error is not None else "completed"
+         updated = db.execute("""
+             UPDATE jobs SET status = ?, finished_at = ?, command = ?, error = ?
+             WHERE id = ? AND status = 'running'
+         """, (status, now(), json.dumps(command) if command is not None else None, error, job_id))
+         if updated.rowcount:
+-            message = error if error is not None else "변경 계획을 제시했습니다. 적용하려면 작업실에서 승인하세요."
++            message = error if error is not None else "명령 제안 단계입니다. 미리보기와 요청 일치 여부를 직접 확인한 뒤 승인하세요."
+             add_event(db, job_id, "system", "user", status, message)
+
+
+@@ -542,6 +570,12 @@
+     if requirements.objective == "unsupported":
+         raise ModelError(UNSUPPORTED_REQUEST)
+     layout_requested = requirements.objective == "create_layout"
++    if not is_demo:
++        with connect() as db:
++            layout_only = user_requested_layout(db, job_id)
++        if layout_requested != layout_only:
++            raise ModelError(LAYOUT_CONFIRMATION if layout_requested else
++                             "전체 배치만 요청했으나 다른 작업으로 해석되어 중단했습니다.")
+     windows_requested = requirements.objective == "add_exterior_windows"
+     if windows_requested:
+         design_instruction = WINDOW_DESIGN_INSTRUCTION
+@@ -615,7 +649,7 @@
+             }, Review, version)
+         record_result(job, "review", "design", "review", review, metrics, version)
+         if review.approved and not validation_error and not review.revisions:
+-            record(job_id, "system", "user", "validated", "변경 명령과 기준 리비전 검증을 통과했습니다.",
++            record(job_id, "system", "user", "validated", "명령 형식과 기준 리비전을 확인했습니다. 요청 충족 여부는 직접 확인해야 합니다.",
+                    payload={"command": plan}, proposal_version=version)
+             return plan
+         if version > MAX_REVISIONS:
+diff --git a/frontend/src/Studio.tsx b/frontend/src/Studio.tsx
+--- a/frontend/src/Studio.tsx
++++ b/frontend/src/Studio.tsx
+@@ -13,7 +13,7 @@
+   | { candidate: Candidate; command?: never }
+ );
+ type JobDraft =
+-  | { mode: 'live' | 'agent'; prompt: string; selected_object_id: string | null }
++  | { mode: 'live' | 'agent'; layout_only?: boolean; prompt: string; selected_object_id: string | null }
+   | { mode: 'demo'; demo_scenario: DemoScenario; selected_object_id: string | null };
+
+ interface StudioProps {
+@@ -177,6 +177,11 @@
+
+   async function save(reject = false) {
+     if (!activePlan || lock.current || (!reject && !canSave)) return;
++    const replaceLayout = activePlan.command?.type === 'create_layout' &&
++      (originalObjects.length > 0 || Boolean(project.ifc_native));
++    if (replaceLayout && !window.confirm(
++      `Revision ${activePlan.revision}의 모든 객체를 새 단층 배치로 교체합니다. 이전 Revision은 유지됩니다. 저장하시겠습니까?`,
++    )) return;
+     lock.current = true;
+     setBusy(true);
+     setError('');
+@@ -192,7 +197,7 @@
+       const updated = candidate
+         ? await post<Project>(candidatePath(candidate.id) + '/approve', decision)
+         : await post<Project>(projectPath(project.id) + '/commit', {
+-          base_revision: activePlan.revision, command: activePlan.command,
++          base_revision: activePlan.revision, command: activePlan.command, replace_existing_layout: replaceLayout,
+         });
+       if (candidate && updated.ifc_sha256 !== candidate.sha256) {
+         onRefreshProject();
+@@ -310,7 +315,7 @@
+           <div className="panel-title"><MessageSquare size={17} /><h2 id="chat-title">AI 설계 대화</h2></div>
+           <div className="select-inline"><select aria-label="AI 실행 모드" value={mode} disabled={project.ifc_native} onChange={event => setMode(event.target.value as Mode)}>
+             {(agentEnabled || mode === 'agent') && <option value="agent">IFC 에이전트</option>}
+-            <option value="demo">DEMO</option><option value="live">기존 LLM</option>
++            <option value="demo">DEMO</option><option value="live">제한 LLM</option>
+           </select><ChevronDown size={12} /></div>
+         </header>
+         <div className="chat-body" aria-live="polite">
+@@ -319,18 +324,18 @@
+             <h3>{mode === 'demo' ? '고정 예제를 실행하세요' : '변경을 요청하세요'}</h3>
+             <p>{mode === 'demo' ? '아래에서 단층 배치 또는 가구 이동 예제를 선택하세요.' :
+               mode === 'agent' ? '원하는 변경을 설명하세요. 기준이 되는 객체는 도면에서 선택할 수 있습니다.' :
+-                '가구 이동, 단층 배치 또는 외벽 창문 추가를 요청하세요.'}</p>
++                '일반 전송은 가구 한 개 이동 및 외벽 기본 창문만 지원합니다. 전체 배치는 별도로 요청하세요.'}</p>
+           </div> : activeJobs.map(job => <article className="chat-job" key={job.id} data-job={job.id}>
+             <div className="chat-meta"><span>{job.direct_move ? '직접 편집' : job.mode === 'agent' ? 'IFC 에이전트' :
+-              job.mode === 'demo' ? 'DEMO' : '기존 LLM'}</span><time>{date(job.created_at)}</time></div>
++              job.mode === 'demo' ? 'DEMO' : '기존 LLM · 제한 명령'}</span><time>{date(job.created_at)}</time></div>
+             <p className="chat-prompt">{job.prompt}</p>
+             <div className="chat-result">
+-              <span className={`status-chip status-${job.agent_result_status === 'needs_info' || job.candidate?.status === 'draft' ? 'queued' : job.status}`}>{jobLabel(job)}</span>
++              <span className={`status-chip status-${job.legacy_blocked ? 'failed' : job.agent_result_status === 'needs_info' || job.candidate?.status === 'draft' || (job.mode === 'live' && job.status === 'completed') ? 'queued' : job.status}`}>{jobLabel(job)}</span>
+               <button className="text-button" type="button" onClick={() => onCollaboration(job.id)}>협업 기록 <ArrowRight size={12} /></button>
+             </div>
+             {job.contract && <ContractBrief plan={job.contract} compact />}
+             <JobGuidance job={job} />
+-            {(job.status === 'failed' || job.candidate?.status === 'draft') && !job.direct_move && job.mode !== 'demo' && agentEnabled &&
++            {(job.legacy_blocked || job.status === 'failed' || job.candidate?.status === 'draft') && !job.direct_move && job.mode !== 'demo' && agentEnabled &&
+               project.ifc_scene_bound !== false && job.base_revision === project.revision && job.prompt.length <= 2000 &&
+               <button className="text-button" type="button" disabled={!!prompt.trim() || jobBusy || !!movingJob || busy || !!activePlan}
+                 onClick={() => reviseRequest(job)}>
+@@ -340,11 +345,12 @@
+               ? <button className="button small" type="button" disabled={!agentEnabled || !!movingJob || busy || !!activePlan}
+                 onClick={() => void openCandidate(job)}>{job.candidate.status === 'draft' ? '검토용 초안 미리보기' : 'IFC 후보 미리보기'}</button>
+               : <small className="muted">기준 Revision {job.base_revision}</small>)}
++            {job.legacy_blocked && <p className="chat-proposal">전체 배치로 바꿔 제안한 이전 기록입니다. 교체 동의가 없어 적용할 수 없습니다.</p>}
+             {job.command && <p className="chat-proposal">{proposalText(job.command, originalObjects)}</p>}
+             {job.mode === 'demo' && !job.demo_scenario && <small className="muted">이전 DEMO에서 실행한 고정 예제</small>}
+             {!project.ifc_native && job.command && job.status === 'completed' && (job.mode === 'live' || job.demo_scenario) && (
+               job.base_revision === project.revision
+-                ? <button type="button" className="button small" disabled={busy || !!activePlan} onClick={() => showProposal(job)}>설계안 미리보기</button>
++                ? <button type="button" className="button small" disabled={busy || !!activePlan} onClick={() => showProposal(job)}>{job.mode === 'live' ? '명령 제안 미리보기' : '설계안 미리보기'}</button>
+                 : <small className="muted">Revision {job.base_revision} 기준 설계안</small>
+             )}
+           </article>)}
+@@ -369,8 +375,18 @@
+           <div className="chat-context"><Crosshair size={14} />{selected ? selected.name : '선택한 객체 없음'}
+             {selected && !activePlan && <button type="button" className="text-button" onClick={() => setSelection(null)}>선택 해제</button>}
+           </div>
+-          {mode === 'live' && <button type="button" className="suggestion" onClick={() => setPrompt(original?.movable ? '선택한 가구를 X축으로 +0.5m 이동해 줘.' : '너비 8m, 깊이 6m의 직사각형 단층 개념 배치를 만들어 줘.')}>
++          {mode === 'live' && !prompt.trim() && <button type="button" className="suggestion" disabled={!!activePlan}
++            onClick={() => setPrompt(original?.movable ? '선택한 가구를 X축으로 +0.5m 이동해 줘.' : '너비 8m, 깊이 6m의 직사각형 단층 개념 배치를 만들어 줘.')}>
+             {original?.movable ? '가구 이동 요청 예시' : '단층 배치 요청 예시'} <ArrowRight size={13} />
++          </button>}
++          {mode === 'live' && prompt.trim() && <button type="button" className="suggestion"
++            disabled={jobBusy || paused || !!activePlan || !!movingJob || agentUnavailable}
++            onClick={() => {
++              if (window.confirm('현재 문장으로 도면 전체를 새 직사각형 배치로 만드는 제안만 요청합니다. 치수를 생략하면 기본 8×6m가 적용됩니다. 계속할까요?')) {
++                void submit({ mode: 'live', layout_only: true, prompt: prompt.trim(), selected_object_id: null });
++              }
++            }}>
++            단층 전체 배치 요청 <ArrowRight size={13} />
+           </button>}
+           <label className="sr-only" htmlFor="prompt">설계 요청</label>
+           <div className="composer">
+@@ -383,7 +399,7 @@
+             '표시 데이터 검사 기록이 없습니다. IFC를 다시 가져오세요.' : agentUnavailable ?
+             (agentEnabled ? '먼저 단층 배치를 저장하거나 IFC를 불러오세요.' : 'IFC 에이전트가 비활성 상태입니다.') :
+             activePlan ? '미리보기를 닫은 뒤 요청하세요.' : mode === 'agent' ? '격리 환경에서 후보를 만듭니다. 검증 결과를 확인하고 직접 저장하세요.' :
+-            '단층 배치, 가구 한 개 이동, 생성한 배치의 외벽당 창문 하나 추가를 지원합니다.'}</p>
++            '기존 LLM은 명령만 제안합니다. 일반 전송은 가구 한 개 이동 또는 외벽당 기본 창문 하나로 제한됩니다.'}</p>
+         </form>}
+       </section>
+
+diff --git a/frontend/src/api.ts b/frontend/src/api.ts
+--- a/frontend/src/api.ts
++++ b/frontend/src/api.ts
+@@ -103,6 +103,9 @@
+ };
+ export function jobLabel(job: Job) {
+   if (job.candidate) return candidateStates[job.candidate.status];
++  if (job.mode === 'live' && job.status === 'completed') {
++    return job.legacy_blocked ? '과거 제안 · 교체 동의 없음' : '명령 제안 · 요구사항 미검증';
++  }
+   if (job.status === 'failed' && job.agent_result_status) return resultStates[job.agent_result_status] ?? statuses.failed;
+   return statuses[job.status];
+ }
+@@ -137,6 +140,7 @@
+   finished_at?: string | null;
+   selected_object_id?: string | null;
+   command?: Command | null;
++  legacy_blocked?: boolean;
+   error?: string | null;
+   events: AgentEvent[];
+   model_calls?: Record<Role, number>;
+diff --git a/tests/test_bim.py b/tests/test_bim.py
+--- a/tests/test_bim.py
++++ b/tests/test_bim.py
+@@ -99,7 +99,9 @@
+         change = {"base_revision": 1, "command": {"type": "create_layout", "width": 15, "depth": 7}}
+         preview = self.client.post("/api/projects/demo/preview", json=change)
+         self.assertEqual(preview.status_code, 200, preview.text)
+-        saved = self.client.post("/api/projects/demo/commit", json=change)
++        self.assertEqual(self.client.post("/api/projects/demo/commit", json=change).status_code, 422)
++        self.assertEqual(self.get_project()["revision"], 1)
++        saved = self.client.post("/api/projects/demo/commit", json=change | {"replace_existing_layout": True})
+         self.assertEqual(saved.status_code, 200, saved.text)
+         self.assertEqual(saved.json()["objects"], preview.json()["objects"])
+         objects, warnings = ifc.extract(self.download("demo", 2))
+diff --git a/tests/test_operations.py b/tests/test_operations.py
+--- a/tests/test_operations.py
++++ b/tests/test_operations.py
+@@ -138,7 +138,8 @@
+                 job_id = self.submit()["id"]
+                 self.assertTrue(entered.wait(timeout=3))
+                 changed = self.client.post("/api/projects/demo/commit", json={
+-                    "base_revision": 1, "command": {"type": "create_layout", "width": 10, "depth": 8},
++                    "base_revision": 1, "replace_existing_layout": True,
++                    "command": {"type": "create_layout", "width": 10, "depth": 8},
+                 })
+                 self.assertEqual(changed.status_code, 200, changed.text)
+             finally:
+@@ -163,7 +164,7 @@
+             return io.BytesIO((json.dumps(result) + "\n" + json.dumps(metrics) + "\n").encode())
+
+         with patch.object(gateway, "request", side_effect=ollama_chat):
+-            job = self.wait_for_completion(self.submit(mode="live")["id"])
++            job = self.wait_for_completion(self.submit(mode="live", layout_only=True)["id"])
+         self.assertEqual(job["status"], "failed")
+         self.assertEqual(job["model_calls"], {"design": 3, "review": 4})
+         self.assertEqual([event["proposal_version"] for event in job["events"] if event["kind"] == "proposal"], [1, 2, 3])
+@@ -193,6 +194,29 @@
+         self.assertIsNone(job["selected_object_id"])
+         self.assertEqual(job["model_calls"], {"design": 0, "review": 0})
+         self.assertEqual(self.client.get("/api/projects/demo").json(), before)
++
++    def test_live_does_not_replace_an_unrelated_request(self):
++        for objective, consent in (("create_layout", False), ("move", True)):
++            answer = workflows.Requirements(summary="사전 분류", objective=objective, constraints=[])
++            with self.subTest(objective=objective), patch.object(gateway, "generate", return_value=(answer, {})):
++                job = self.wait_for_completion(self.submit(
++                    mode="live", prompt="선택한 공간을 보완해 주세요", layout_only=consent,
++                )["id"])
++                self.assertEqual(job["status"], "failed")
++                self.assertIsNone(job["command"])
++                self.assertEqual(job["model_calls"], {"design": 0, "review": 1})
++        self.assertEqual(self.client.get("/api/projects/demo").json()["revision"], 1)
++
++    def test_old_live_layout_has_no_executable_proposal(self):
++        job = self.wait_for_completion(self.submit()["id"])
++        with workflows.connect() as db:
++            db.execute("UPDATE jobs SET mode='live', demo_scenario=NULL WHERE id=?", (job["id"],))
++        detail = self.client.get("/api/jobs/" + job["id"]).json()
++        listed = self.client.get("/api/jobs").json()[0]
++        for item in (detail, listed):
++            self.assertTrue(item["legacy_blocked"])
++            self.assertIsNone(item["command"])
++        self.assertTrue(any(event["kind"] == "proposal" for event in detail["events"]))
+
+     def test_live_layout_locks_design_to_the_classified_command(self):
+         def produce(role, instruction, payload, schema, checkpoint):
+@@ -208,7 +232,7 @@
+             return schema(summary="요청한 배치와 일치", approved=True, revisions=[]), {}
+
+         with patch.object(gateway, "generate", side_effect=produce):
+-            job = self.wait_for_completion(self.submit(mode="live", prompt="단층 건물 배치 예제를 실행해 줘")["id"])
++            job = self.wait_for_completion(self.submit(mode="live", layout_only=True, prompt="단층 건물 배치 예제를 실행해 줘")["id"])
+         self.assertEqual(job["status"], "completed", job["error"])
+         self.assertEqual(job["command"], {"type": "create_layout", "width": 8, "depth": 6})
+         self.assertEqual(job["model_calls"], {"design": 1, "review": 2})
