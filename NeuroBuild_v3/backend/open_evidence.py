@@ -231,11 +231,16 @@ def _addition(text, item, row, target, ref, issues, unknown):
 
 def _intent_gaps(text, scope, targets, issues, unknown):
     """A successful check for some other subject is no evidence for an omitted clause."""
+    # Remove only past attributive verbs in a deictic noun phrase. The unsimplified
+    # text still controls deletion permission, target identity and exact dimensions.
+    text = re.sub(r"(?:방금|직전(?:에)?|조금\s*전에)\s*(?:추가한|만든|생성한|옮긴|이동한|회전한|돌린|"
+                  r"(?:이름|명칭)(?:을)?\s*(?:바꾼|변경한))(?=\s*[^\s.,!?])", "", text)
     ops = {targets[i]["op"] for i in scope}
     for pattern, op in ((_REMOVE, "delete"), (_MOVE, "edit"), (_TURN, "edit"), (_ADD, "add")):
         if op not in ops and re.search(pattern, text, re.I) and not _negated(text, pattern):
             # Deictic references to an existing entity are not new operations.
-            if op == "add" and re.search(r"방금|직전|추가한|만든|생성한|just (?:added|created)", text, re.I):
+            if op == "add" and re.search(r"추가한|만든|생성한|just (?:added|created)", text, re.I) and not re.search(
+                    r"추가해|추가하|생성해|생성하|만들어|설치해|설치하|\badd\b|\bcreate\b", text, re.I):
                 continue
             if op == "edit" and "add" in ops:
                 # A new item can be placed with a rotation. Placement alone does not certify it.

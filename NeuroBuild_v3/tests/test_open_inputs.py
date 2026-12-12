@@ -36,6 +36,13 @@ class Inputs(TestCase):
         item=dict(min=[1,1,0],size=[2,2,1])
         self.assertEqual(spec.available_intervals(item,scene),dict(X=[[-10,-1],[3,6]],Y=[[-12,0]]))
         self.assertEqual(spec.available_intervals(item,{}),{})
+        proposal=dict(target_0=[item])
+        t=dict(op="add",count=1,reference="",footprint="independent")
+        self.assertEqual(spec.placement_options(proposal,scene,dict(targets=[t])),
+                         {"X0":[-5.5,1,0],"X1":[4.5,1,0],"Y0":[1,-6.,0]})
+        for constrained in [dict(t,count=2),dict(t,reference="E0"),dict(t,footprint="whole")]:
+            self.assertFalse(spec.placement_options(proposal,scene,dict(targets=[constrained])))
+        self.assertEqual(item["min"],[1,1,0])
         feedback=spec.collision_feedback(dict(target_0=[item],target_1=[dict(delta=[2,0,0])]),scene)
         self.assertEqual(feedback,[dict(target="target_0",index=0,obstacles=["body"],old_min=[1,1,0],
                                         intervals=dict(X=[[-10,-1],[3,6]],Y=[[-12,0]]))])

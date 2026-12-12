@@ -105,6 +105,9 @@ For each newly requested target decide how HEIGHT typically compares with its la
 physical role and orientation. Select taller if the form should rise vertically above a smaller footprint,
 wider if its principal extent is horizontal and larger than height, comparable only if equally dimensioned
 or if proportions are genuinely flexible. Use unknown if the physical function or orientation is unclear.
+Estimate the relevant overall horizontal span and height in metres in the function field BEFORE choosing.
+Judge proportion of the proposed object itself, not the size of the building that supports it. Account for
+the required spatial extent and orientation described in the user request.
 Provide a brief Korean public statement of actual purpose and a plausible relative scale. Do not restate
 the entity label alone. No hidden reasoning or claims of engineering compliance."""
 
@@ -449,6 +452,30 @@ def collision_feedback(plan,objects):
                 observations.append(dict(target=key,index=i,obstacles=blocked[:6],old_min=item["min"],
                                          intervals=available_intervals(item,objects)))
     return observations[:6]
+
+
+def placement_options(plan,objects,intent):
+    """Alternative clear minima for an *unspecified* free position, before any contract is frozen.
+
+    Keep the level and one planar coordinate. Do not infer a support or real-world usability.
+    Keep a group's separation and all relative constraints under model control.
+    """
+    targets=intent["targets"]
+    if len(targets)!=1 or targets[0]["op"]!="add" or targets[0]["count"]!=1 or targets[0]["reference"]:
+        return {}
+    if targets[0]["footprint"]!="independent":
+        return {}
+    feedback=collision_feedback(plan,objects)
+    if len(feedback)!=1:
+        return {}
+    row=feedback[0]
+    choices={}
+    for i,axis in enumerate("XY"):
+        for j,(a,b) in enumerate(row["intervals"][axis]):
+            point=list(row["old_min"])
+            point[i]=round((a+b)/2,6)
+            choices[axis+str(j)]=point
+    return choices
 
 
 def check_proposal(case,facts,rule):

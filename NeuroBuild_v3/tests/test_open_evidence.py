@@ -62,6 +62,16 @@ class EvidenceTests(TestCase):
     def status(self, request, *parts, **kwargs):
         return [row["status"] for row in evidence.assess(*case(request, *parts, **kwargs))]
 
+    def test_prior_change_and_current_verbs_have_distinct_scopes(self):
+        for term in ("이동한","회전한","추가한"):
+            self.assertEqual(self.status("방금 "+term+" 객체를 삭제해줘",change("객체",remove=True),
+                                         previous=[OBJECT]),["supported"])
+        for phrase in ("방금 이동한 객체를 회전하고 삭제해줘", "방금 추가한 객체를 이동하고 삭제해줘",
+                       "직전에 회전한 객체를 삭제하고 물체를 추가해줘"):
+            self.assertNotEqual(self.status(phrase,change("객체",remove=True),previous=[OBJECT]),["supported"])
+        self.assertEqual(self.status("방금 이동한 객체를 삭제하지 마",change("객체",remove=True),
+                                     previous=[OBJECT]),["mismatch"])
+
     def test_provenance_scope_order_and_purity(self):
         args = case("가로 40cm 물체 하나를 추가해. Beta를 위로 150mm 이동해.",
                     addition(), change(delta=[0, 0, 0.15]), extra=["기존의 나머지 객체 보존"])
