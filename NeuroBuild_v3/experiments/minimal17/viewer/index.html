@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>NeuroBuild · 연구 17 객체별 검증과 수정</title>
+<style>/* styles */</style>
+</head>
+<body>
+<header>
+<svg viewBox="0 0 36 36" width="37" height="37" fill="none" stroke-width="2.3" stroke="#6be5c5" aria-hidden="true"><path d="M3 11 18 3l15 8-15 8zM3 11v15l15 8 15-8V11M3 19l15 8 15-8M18 19v15"/></svg>
+<div><b>NeuroBuild</b><span>객체별 검증과 수정 · 17</span></div>
+<div id="context"></div>
+</header>
+<nav aria-label="연구 영역">
+<button id="report">보고서</button><button id="runs">설계 실행</button><button id="pairs">대조쌍</button>
+<button id="replay">고정 후보</button><button id="repair">수정 실험</button>
+<button id="dialogue">대화</button><button id="deliveries">전달 감사</button>
+<span id="guide"></span></nav>
+<div id="overview" hidden></div>
+<main id="explorer">
+<aside>
+<label for="filter">기록 필터</label><select id="filter"></select>
+<div id="count"></div><div id="list"></div>
+</aside>
+<article>
+<div class="line"><b id="code"></b><span id="badge"></span><button id="alternate">같은 조건의 다른 군</button></div>
+<h1 id="request"></h1>
+<div id="subject"></div>
+<div class="line tools" id="tools">
+<select id="mode" aria-label="비교 대상"></select>
+<select id="focus" aria-label="표시 객체"></select>
+<div class="line"><button data-angle="iso">입체</button><button data-angle="top">평면</button><button data-angle="x">X축</button><button data-angle="y">Y축</button></div>
+</div>
+<div id="stage" class="split">
+<section><h2 id="left"></h2><div id="before" class="viewport"></div></section>
+<section><h2 id="right"></h2><div id="after" class="viewport"></div></section>
+</div>
+<div class="legend" id="legend"><i></i>선택<i></i>메시 변경<i></i>추가<span>드래그로 회전 · 휠로 확대 · 두 장면 시점 동기화</span></div>
+<div id="readout"></div>
+<div id="facts"></div>
+<footer id="footer"></footer>
+</article>
+</main>
+<script id="records" type="application/json"><!-- records --></script>
+<script><!-- bundle --></script>
+</body>
+</html>
