@@ -63,7 +63,7 @@ def pack():
     paths=sorted(p for p in LAB.rglob('*') if p.is_file() and include(p))
     for p in paths:
         assert p.resolve().is_relative_to(LAB.resolve()) and not p.is_symlink()
-        assert not re.search(rb'(-----BEGIN [^\n]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36,}|sk-proj-[A-Za-z0-9_-]{40,})',p.read_bytes()),p
+        assert not re.search(rb'(-----' rb'BEGIN [^\n]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36,}|sk-proj-[A-Za-z0-9_-]{40,})',p.read_bytes()),p
     manifest=LAB/'evidence-sha256.json'
     write(manifest,{p.relative_to(LAB).as_posix():sha(p)for p in paths})
     for suffix,files in [('review',sorted(REVIEW.iterdir())),('evidence',paths+[manifest])]:
