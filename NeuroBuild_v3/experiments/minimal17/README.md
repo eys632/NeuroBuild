@@ -38,6 +38,6 @@ study check와 supplemental은 로컬 VM 준비 상태도 확인한다. 과거 �
 2. [사전 규약](criteria.md)에 따라 `policy`로 동결한 뒤 `replay`에서 기존 응답의 기계적 민감도를 비교했다. [전이](transfer.md)의 prepare, freeze, check로 새 6건을 별도로 확정했다. [수정](repair.md), [질문](dialogue.md)은 별도 동결 및 평가 경로다. 첫 질문 계측 오류는 원시 응답을 남기고 `dialogue_clock.py`의 복구 이력과 함께 집계했다.
 3. `compare freeze`, `compare interpret`, `compare review`, `pair_score` 순으로 해석·검토를 분리했다. `comparison/jobs/<군>-<키>`에서 첫 해석, `comparison/reviews/<군>-<키>-<후보번호>`에서 독립 검토를 확인한다. `pairs/truth.json`은 평가 전용이다.
 4. `study freeze`, `evaluate --base-only`, `study run`을 순서대로 수행한다. 70건 봉인 전에는 진실표와 후보 결과를 연결하지 않는다. [독립 판정](evaluation.md)은 `evaluate`, `aggregate`, `authority` 순서다. 각 결과는 `summary/jobs.json`의 job_id로 `jobs/<job_id>/result.json`, `call-N.json`, `code-N.py`, `executed-N.py`, `selection.json`과 연결한다. 후보는 `views/<키>-<시도>/candidate.ifc`, `scene.json`으로 확인한다. `trace.csv`와 `review_facts.csv`는 조건별 근거, `authority.csv`와 `deliveries.json`은 권한과 전달 감사다.
-5. `preserve after`, `originals`로 기존 자료를 대조한다. [읽기 전용 화면](viewer/README.md)은 보고서가 확정된 뒤 build 및 check로 검증한다. `package prepare`와 `package pack`은 기존 경로를 덮어쓰지 않고 로컬 검토 자료 및 전체 ZIP을 검산한다.
+5. 별도 검산에서 P5·8의 저장된 합성 3D 장면 삼각형으로 호스트에서 수치를 재계산한 절차 이탈이 있었다. 이 값은 판정에서 제외했다. `supplement`가 주 시험 봉인 이후 별도 게스트 8개 작업으로 두 원본과 양성·음성 4개 조합을 다시 열어 VM 저장 실측과 대조한다. `preserve after`, `originals`로 기존 자료를 대조한다. [읽기 전용 화면](viewer/README.md)은 보고서가 확정된 뒤 build 및 check로 검증한다. `package prepare`와 `package pack`은 기존 경로를 덮어쓰지 않고 로컬 검토 자료 및 전체 ZIP을 검산한다.
 
 운영 UI를 교체하지 않았다. 이 연구의 정상 전달은 실제 연구 실행기에서 검토 가능한 후보가 선택됐다는 뜻이다. 사용자의 승인, 운영 저장 또는 건축 적합성을 뜻하지 않는다.
