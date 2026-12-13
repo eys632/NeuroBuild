@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>NeuroBuild · 설계 실험 검토</title>
+<style>
+:root{font:15px/1.55 "Malgun Gothic","Segoe UI",sans-serif;color:#172f40;background:#f4f6f7;--border:#d8e0e5;--ink:#142e40;--teal:#17655f}
+*{box-sizing:border-box}
+body{margin:0;word-break:keep-all;overflow-wrap:anywhere}
+header{display:flex;align-items:center;gap:1.4rem;padding:.95rem 2vw;background:var(--ink);color:white;flex-wrap:wrap}
+header b{font:700 19px "Segoe UI",sans-serif;letter-spacing:-.4px}
+header span{font-size:13px;color:#abc7dc}header small{margin-left:auto;color:#e8d5b4}
+nav, .toolbar, .actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+nav{background:white;border-bottom:1px solid var(--border);padding:.6rem 2vw}
+button,select,input{font:inherit;font-size:14px;background:white;color:var(--ink);border:1px solid var(--border);border-radius:5px;padding:6px 10px;max-width:100%;min-width:0}
+button,select{cursor:pointer}button:hover{background:#e8f0f3}button.active{color:white;background:var(--teal);border-color:var(--teal)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffb257}
+#layout{display:grid;grid-template-columns:minmax(224px,18vw) minmax(0,1fr);gap:1.25rem;padding:1.1rem 2vw}
+aside{min-width:0;position:sticky;top:1rem;align-self:start}
+#filter{width:100%;padding:.55rem .8rem}#list{max-height:calc(100vh - 14rem);overflow:auto;margin-top:.6rem;display:grid;gap:5px}
+#list button{text-align:left;font-size:13px;line-height:1.4;padding:.65rem .75rem}
+#list span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#list b{font:700 12px "Segoe UI",sans-serif;letter-spacing:.3px;display:block;margin-bottom:4px}
+main,section,article,.wrap{min-width:0}#title{margin:0;color:var(--teal);font-weight:bold}h1{font-size:1.24rem;line-height:1.55;margin:.35rem 0}h2{font-size:16px;margin:.2rem 0 .5rem}
+p{margin:.4rem 0}small,#tags,.legend{color:#526976;font-size:13px}
+.box,article,details{background:white;border:1px solid var(--border);border-radius:8px;padding:1rem}
+#stage{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:.5rem;touch-action:none}
+.tile{position:relative;min-width:0;background:#f0f3f5;border:1px solid var(--border);border-radius:7px;overflow:hidden}
+.tile canvas{display:block;width:100%;height:clamp(200px,20vw,415px)}
+.tile .caption{padding:.5rem .65rem;background:white;border-bottom:1px solid var(--border);display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
+.caption select{font-size:12px;padding:3px}.caption b{font-size:14px;margin-right:auto}.caption button{font-size:12px;padding:3px 6px}
+.tile .notice{position:absolute;top:51%;left:50%;transform:translate(-50%,-50%);color:#566879;width:90%;font-size:13px;text-align:center}
+#tools{margin:.85rem 0 .6rem}#focus{max-width:min(330px,100%)}.legend{padding:.45rem 0 .65rem;display:flex;flex-wrap:wrap;gap:.4rem 1rem}.legend b:before{content:"";display:inline-block;width:.7rem;height:.7rem;background:var(--swatch);border-radius:50%;margin-right:.35rem}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr));gap:.5rem;margin:.6rem 0}
+article{padding:.85rem}article h2{display:flex;align-items:center;justify-content:space-between}article b{font-size:13px;color:#676051}
+.wrap{overflow:auto}table{border-collapse:collapse;font-size:13px;width:100%;background:white}td,th{padding:.45rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}th{color:#5b7180;font-weight:600;background:#edf2f4}
+details{margin-top:.55rem;padding:.55rem .75rem}summary{cursor:pointer;font-size:14px;font-weight:bold}pre{font:12px/1.55 Consolas,monospace;max-height:430px;overflow:auto;white-space:pre-wrap;word-break:break-word;color:#254456;background:#f4f7f8;padding:.65rem}
+.pass{color:#08725c}.fail{color:#ad412b}.warn{color:#906018}
+#notes{margin-top:1rem;padding:1rem;background:#f8fbfc;border-left:3px solid #5482a1}
+#reference{margin:1.2rem auto;padding:0 2vw;max-width:1000px}code{font-family:Consolas,monospace}
+[hidden]{display:none!important}
+@media(max-width:1040px){#layout{grid-template-columns:1fr}aside{position:static}#list{display:flex;overflow:auto;max-height:none}#list button{min-width:188px}#stage{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row}}
+@media(max-width:550px){header{gap:.5rem}header small{margin:0}#layout{padding:.7rem;gap:.75rem}h1{font-size:1.06rem}.tile canvas{height:160px}#stage{gap:.3rem}.tile .caption{padding:.3rem}.box{padding:.7rem}button,select{font-size:13px}}
+</style>
+</head>
+<body>
+<header><b>NeuroBuild</b><span id="identity">연구 18 · 독립 검토 기록</span><small>로컬 읽기 전용 · 운영 반영 없음</small></header>
+<nav id="tabs"></nav>
+<div id="layout">
+<aside><input id="filter" type="search" autocomplete="off" placeholder="번호 또는 원문 검색" aria-label="번호 또는 원문 검색"><div id="list"></div></aside>
+<main>
+<div id="title"></div><h1 id="request"></h1><div id="tags"></div>
+<div class="toolbar" id="tools"><select id="focus" aria-label="개별 객체 표시"></select>
+<button data-angle="iso">사시도</button><button data-angle="top">평면</button>
+<button data-angle="x">X 방향</button><button data-angle="y">Y 방향</button><button id="reset">시점 초기화</button></div>
+<div id="stage" aria-label="모든 장면의 카메라 동기화"></div>
+<div class="legend"><b style="--swatch:#3978da">선택</b><b style="--swatch:#098d7b">추가</b><b style="--swatch:#ef9535">메시·배치 변경</b><span>끌어서 회전 · 휠 확대 · 모든 시점 동기화</span></div>
+<div id="cards"></div><section id="facts"></section>
+<div id="notes">판정은 각 후보의 독립 검증 기록을 따른다. 화면 색은 렌더링 데이터의 해시 변화를 뜻하며 속성 변경이나 IFC 용도를 판정하지 않는다. 구조 안전·법규·시공 가능성은 미검증이다.</div>
+</main></div>
+<div id="reference" hidden></div>
+<script id="records" type="application/json"><!-- records --></script>
+<script><!-- bundle --></script>
+</body>
+</html>
