@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>NeuroBuild · 실험 14 후보 비교</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true">
+    <g fill="none" stroke="#58d7c5" stroke-width="2" stroke-linejoin="round">
+      <path d="M18 2 33 10 33 26 18 34 3 26 3 10Z M3 10 18 18 33 10 M18 18V34"/>
+      <path d="M10.5 14V22L18 26 25.5 22V14 M10.5 6 25.5 14 M10.5 14 25.5 6"/>
+    </g>
+  </svg>
+  <b>NeuroBuild</b><span class="divider"></span><strong>후보 비교</strong>
+  <span id="batch"></span><span id="mode"></span>
+</header>
+<div id="shell">
+  <aside>
+    <div class="rail-head">
+      <section class="line"><h2>실행 기록</h2><span id="counter"></span></section>
+      <div id="filters">
+        <select aria-label="실험군과 모델" id="arm"></select>
+        <select aria-label="시드" id="seed"></select>
+        <select aria-label="과제" id="task"></select>
+        <select aria-label="판단 필터" id="filter"></select>
+      </div>
+    </div>
+    <nav id="runs" aria-label="작업 목록"></nav>
+  </aside>
+  <main>
+    <section id="meta" class="line">
+      <span id="model"></span><span id="source"></span><span id="time"></span><span id="exit" class="pill"></span>
+    </section>
+    <h1 id="request" aria-live="polite"></h1>
+    <section id="timeline" aria-label="제출 순서"></section>
+    <section id="stage" class="card">
+      <div class="toolbar line">
+        <div class="seg" id="angles" aria-label="시점">
+          <button data-view="iso" aria-pressed="true">입체</button>
+          <button data-view="top">평면</button>
+          <button data-view="x">X 입면</button>
+          <button data-view="y">Y 입면</button>
+        </div>
+        <select id="scope" aria-label="보이는 객체"></select>
+        <button class="control" id="reset" title="시점과 배율 초기화">↺ 초기화</button>
+      </div>
+      <div id="labels">
+        <section><small>비교 기준</small><select id="reference" aria-label="왼쪽 비교 대상"></select></section>
+        <section><b id="current"></b><span id="score" class="pill"></span></section>
+      </div>
+      <div id="panes">
+        <div id="before"></div><div id="after"></div>
+      </div>
+      <div id="hints" class="line">
+        <span><i></i>기존</span><span><i class="selected"></i>선택</span>
+        <span><i class="added"></i>추가</span><span><i class="changed"></i>메시 변경</span>
+        <span id="delta"></span>
+        <span class="help">드래그 회전 · 휠 확대</span>
+      </div>
+    </section>
+    <section class="card" id="sequence" hidden>
+      <div class="line"><h2>모델 요청 → 제어 결정 → 실제 동작</h2><span id="reviews" class="pill"></span></div>
+      <small>각 검토 응답 직후의 잔여 한도입니다. 인용한 근거를 펼쳐 수치와 해석을 구분해 보세요.</small>
+      <div id="events"></div>
+    </section>
+    <div id="analysis">
+      <section class="card">
+        <div class="line"><h2>판단 과정</h2><span class="pill" id="decision"></span></div>
+        <div class="pair"><div><small>모델 판단</small><b id="judgment"></b></div>
+          <span>→</span><div><small>시스템 결정</small><b id="effective"></b></div>
+        </div>
+        <div id="reasons"></div>
+      </section>
+      <section class="card">
+        <div class="line"><h2>독립 실측</h2><span class="pill" id="protected"></span></div>
+        <dl id="measure"></dl><div id="details"></div>
+      </section>
+    </div>
+    <footer>개발 과제의 사후 평가입니다. 구조 안전·법규·시공 가능성은 미검증입니다. 운영 승인 및 저장 기능은 없습니다.</footer>
+  </main>
+</div>
+<script type="application/json" id="records"><!-- DATA --></script>
+<script><!-- BUNDLE --></script>
+</body>
+</html>

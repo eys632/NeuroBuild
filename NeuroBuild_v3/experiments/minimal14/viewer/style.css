@@ -1,0 +1,21 @@
+
+#sequence {margin-top:14px;padding:15px 18px}
+#sequence h2 {font-size:15px}
+#sequence .line {justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:6px}
+#sequence .event {margin-top:12px;padding:11px 13px;border-radius:8px;background:#f6f9fa}
+.event-step {display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}
+.event-step small {color:var(--dim);border-radius:5px;padding:3px 8px;background:#e4edf2}
+.event-step span {color:var(--muted)}
+.event-step strong {color:var(--teal)}
+#sequence p {font-size:13px;line-height:1.6;white-space:pre-wrap}
+#sequence p b {margin-right:8px}
+#sequence .reserve {font-size:13px;color:var(--dim);margin-top:8px}
+#sequence .remarks {color:#5b536d}
+#sequence details {margin-top:6px}
+#sequence summary {font-weight:500;line-height:1.55}
+#sequence pre {white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:650px){
+  #sequence {padding:10px}
+  #sequence h2 {font-size:13px}
+  .event-step {font-size:12px;gap:4px}
+}
