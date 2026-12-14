@@ -14,14 +14,13 @@ def blocks(pairs):
                 scope=(z+i+j)%3
                 g=groups[scope*6+(j+2*i)%6]
                 gs=orders[(j+i+scope)%6]
-                r=['R0a','R1b','R1a','R0b']
-                if (j+i+scope)%2:
-                    r.reverse()
-                if (3*j+i+scope)%4>=2:
-                    r=[k[:2]+('b' if k[-1]=='a' else 'a') for k in r]
-                order=[r[0],gs[0],r[1],gs[1],r[2],gs[2],r[3]]
+                first=(j+i+scope)%2
+                side='ab' if (3*j+i+scope)%4>=2 else 'ba'
+                rs=iter(f'R{val}{letter}' for val in (first,1-first) for letter in side)
+                gg=iter(gs)
                 offset=(i*18+j*3+z)%7
-                yield dict(group=g,scope=str(6+scope),key=f'{g}-{seed}',seed=seed,order=order[offset:]+order[:offset])
+                order=[next(gg if (k+offset)%7 in (1,3,5) else rs) for k in range(7)]
+                yield dict(group=g,scope=str(6+scope),key=f'{g}-{seed}',seed=seed,order=order)
 
 def public(p,g,mode,idx):
     key=p.PAIR[g][idx]
@@ -56,7 +55,7 @@ def previous():
 
 def sources():
     from collect7 import system_files
-    paths='base8.py sampling.py equations.py shapes.py protocol.md equations.md shapes.md evaluate8.py controls.py pairs8.py oracle8.py reader8.py'
+    paths='base8.py sampling.py equations.py shapes.py protocol.md equations.md shapes.md evaluate8.py controls.py pairs8.py oracle8.py reader8.py calibrate.py'
     return {**system_files(),**{'foundation08/'+k:sha(HERE/k) for k in paths.split()},
             **{str(p.relative_to(HERE.parent)):sha(p) for p in (ctx.SIX/'grade.py',F4/'bench.py',F4/'process.py')}}
 
@@ -79,8 +78,11 @@ def freeze(live=False):
         if b['scope']!='8':
             for role,prev in [('G0','G'),('R0a','1'),('R0b','2')]:
                 assert encode(req[k][role])==encode(old['samples'][k][prev])
+    checks=read(LAB/'calibration/proof.json')['checks']
+    assert len(checks)==18 and all(all(x.values()) for x in checks.values())
+    assert read(LAB/'manual/primary/summary.json')['matches']==24
     return lock(BATCH/'frozen.json',dict(plan=plan,requests=req,sources=sources(),identity=item,
-        controls=sha(LAB/'calibration/proof.json'),prior=OLDHASH))
+        controls=sha(LAB/'calibration/proof.json'),manual=sha(LAB/'manual/primary/summary.json'),prior=OLDHASH))
 
 def records(block,requests,live=False):
     out={}
