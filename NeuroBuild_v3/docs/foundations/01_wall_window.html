@@ -52,11 +52,12 @@ footer{border-top:1px solid #cadae1;margin-top:16px;padding-top:9px}a{color:#104
 <tr><td>기준</td><td>벽 ID, 시작점과 끝점의 역할</td><td>길이와 단위 방향</td><td>CAD 배치와 변환</td><td>회전 후에도 시작점 식별</td><td>설계 가설</td></tr>
 <tr><td>위치</td><td>고정 거리 또는 중앙 규칙, 폭</td><td>중심 c와 왼쪽 끝 c − 폭/2</td><td>FreeCAD 속성식</td><td>관계와 참조 필드 저장</td><td>형상 실측</td></tr>
 <tr><td>절삭</td><td>벽과 절삭체, 높이와 하단</td><td>새 벽과 절삭체의 차집합</td><td>OCCT 입체 연산</td><td>옛 구멍 제거와 관통 검증</td><td>형상 실측</td></tr>
-<tr><td>의미</td><td>벽·개구부·창의 식별자</td><td>창과 구멍의 배치</td><td>IFC의 개구부 및 채움 관계</td><td>의도와 현재 배치 구분</td><td>코드·규격</td></tr>
+<tr><td>의미</td><td>벽·개구부·창의 식별자</td><td>창과 구멍의 배치</td><td>IFC의 개구부 및 채움 관계</td><td>의도와 현재 배치 구분</td><td>IFC4 재읽기</td></tr>
 <tr><td>재편집</td><td>원본, 의존 관계와 단위</td><td>영향받는 값과 형상</td><td>FreeCAD 문서 재계산</td><td>재개방, 재실측과 변경 이력</td><td>FCStd 확인</td></tr>
 </tbody></table>
 <div class="note"><b>식 삭제 대조</b>　10 m에서 B의 식을 지우고 재개방한 뒤 12 m로 늘리자 중심은 5 m에 머물렀다. 새 중앙은 6 m다.<br>
-<b>적용 범위</b>　직선 축과 직육면체에서 확인했다. NeuroBuild의 기존 직접 편집은 벽 길이 변경을 지원하지 않는다.</div>
+<b>별도 IFC4 확인</b>　6 m 벽 두 방향에서 벽·개구부·창 연결과 관통을 확인했다. 벽 길이 직접 편집은 미지원이다.<br>
+<b>공간 도구 대조</b>　오른쪽 기둥에서 −3 m에 배치한 뒤 기둥만 6→10 m로 옮겼다. 표지판은 3 m에 남았다.</div>
 <footer><span>폭 1 m · 하단 0.9 m · 높이 1.4 m에서 단면 확인 · 실측 제거량 0.2 m³</span><span>기초 연구 01 &nbsp; / &nbsp; 1</span></footer>
 </main>
 <script>
