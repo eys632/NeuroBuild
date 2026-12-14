@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeuroBuild · 기초 연구 2 · 형상 생성 비교</title>
+<style>
+:root{color-scheme:light;--ink:#15354a;--muted:#536e80;--line:#d9e3e9;--paper:#f2f6f8;--bright:#05776e;--teal:#0e9286;--dark:#112e40;--warn:#a24c0d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif;letter-spacing:-.015em;font-variant-numeric:tabular-nums;word-break:keep-all}
+button,select{font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer}
+button{background:transparent;border:0;padding:0}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #19a2b5;outline-offset:1px}
+header{background:var(--dark);color:white}
+.wrap{max-width:1700px;margin:auto}
+header .wrap,header .brand,.flex,.heads,.tools,.group,.method,.upper{display:flex;align-items:center;gap:9px}
+header .wrap{min-height:58px;padding:0 24px;gap:20px}
+.brand{font-size:20px;letter-spacing:-.045em;font-weight:800}
+.badge{color:#68e3cc;letter-spacing:0;font-size:13px;border-left:1px solid #ffffff40;padding-left:20px}
+.sub{color:#bfced5;font-size:12px}
+.push{margin-left:auto}
+.layout{display:grid;grid-template-columns:286px minmax(0,1fr);gap:22px;padding:21px 24px 35px}
+aside{align-self:start;position:sticky;top:14px}
+.box,.card{background:white;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 2px 4px #11344604}
+aside h2{font-size:15px;margin:0}
+.heads{justify-content:space-between;padding:15px 14px 10px}
+#progress{color:var(--muted);font-size:12px}
+#choices{padding:0 7px 7px}
+.gridrow{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,22px);align-items:center;gap:3px;text-align:left;width:100%;font-size:13px;padding:8px 7px;min-height:36px;margin:1px 0;border-radius:6px}
+.gridrow>span:not(:first-child){text-align:center}
+.gridrow:first-child{color:var(--muted);font-size:12px;border-top:1px solid var(--line);border-radius:0;min-height:0}
+button.gridrow:hover{background:#f0f7f8}
+button.gridrow[aria-pressed=true]{background:#dff4ef;color:#035e54;font-weight:700}
+.mark{display:inline-grid;place-items:center;min-width:17px;height:17px;border-radius:50%;font:700 11px/1 Arial,sans-serif}
+.ok{background:#d9f5eb;color:#036954}
+.bad{background:#feecd8;color:var(--warn)}
+div.gridrow:last-child{color:var(--ink);font-size:12px;font-weight:700;border-top:1px solid var(--line);border-radius:0}
+.guide{font-size:12px;line-height:1.68;color:var(--muted);margin-top:14px;padding:14px}
+.guide h2{color:var(--ink);margin-bottom:6px}
+.guide p{margin:0}
+.guide p+p{margin-top:8px}
+#mobileNav{display:none}
+main{min-width:0}
+.upper{justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+#counter{font-size:11px;font-weight:700;color:var(--bright);letter-spacing:.05em;text-transform:uppercase}
+h1{margin:0;letter-spacing:-.045em;line-height:1.35;font-size:clamp(22px,2vw,29px)}
+#description{line-height:1.55;margin:5px 0 9px;color:var(--muted);font-size:13px}
+#params{font-size:12px;line-height:1.45;letter-spacing:0;overflow-wrap:anywhere;word-break:normal;color:#285775}
+.group{background:white;border:1px solid #ccdae2;padding:3px;border-radius:9px;gap:2px;flex-shrink:0}
+.group button,.tool{padding:6px 13px;font-size:13px;line-height:1.45;font-weight:600;white-space:nowrap;border-radius:6px}
+.group button:hover,.tool:hover{background:#eaf2f4}
+.group button[aria-pressed=true],button.tool[aria-pressed=true]{background:#1a4359;color:white}
+.tools{margin:14px 0 10px;font-size:12px;color:var(--muted);flex-wrap:wrap;gap:6px}
+.tools button{font-size:12px}
+.tools .group{padding:2px}
+.tools .group button{padding:4px 9px}
+.tool{background:white;border:1px solid #ccdae2;padding:6px 10px;color:var(--ink);border-radius:8px}
+.tool b{display:inline-block;font-size:16px;height:16px;line-height:14px}
+#zoom{font-size:11px;width:44px;text-align:center}
+#cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:13px}
+.card{position:relative}
+.method{padding:10px 14px 9px}
+.method h2{font-size:15px;letter-spacing:-.035em;margin:0;line-height:1.25}
+.letter{background:#e2eff4;color:#265874;font:700 14px/25px Arial,sans-serif;min-width:25px;text-align:center;border-radius:7px}
+.pill{padding:3px 8px;border-radius:6px;font-size:12px;line-height:1.5;font-weight:700;white-space:nowrap}
+.expand{color:var(--muted);padding:4px;border-radius:4px;display:flex}
+.expand:hover{background:#eaf2f4}
+canvas{width:100%;height:clamp(175px,25vh,325px);display:block;touch-action:none;cursor:grab;background:radial-gradient(ellipse at center,#fdfeff 10%,#f6fafb 76%,#f1f7f9)}
+canvas:active{cursor:grabbing}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;border-top:1px solid #e5eef1;padding:9px 8px 11px}
+.stats div{min-width:0;text-align:center}
+.stats div+div{border-left:1px solid #e5eef1}
+dt{margin:0 0 3px;color:var(--muted);font-size:11px;line-height:1.3;white-space:nowrap}
+dd{margin:0;font-weight:700;font-size:clamp(12px,1vw,15px);letter-spacing:-.035em;overflow-wrap:anywhere;line-height:1.4}
+dd small{font-weight:400;color:var(--muted);font-size:10px;margin-left:2px}
+.exceed{color:var(--warn)}
+details{padding:9px 15px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+details summary{cursor:pointer;font-weight:600}
+details p{overflow-wrap:anywhere;margin:6px 0 0}
+.reason{background:#fff9f2;color:#834311}
+footer{color:var(--muted);font-size:12px;line-height:1.65;margin-top:13px}
+footer p{margin:5px 0}
+#cards.focus{grid-template-columns:1fr}
+#cards.focus .card:not(.active){display:none}
+#cards.focus canvas{height:clamp(290px,55vh,790px)}
+@media(min-width:1450px){.layout{grid-template-columns:310px minmax(0,1fr);gap:28px}.gridrow{padding-block:9px}.stats{padding-block:12px}dt{font-size:12px}}
+@media(max-width:1150px){.layout{grid-template-columns:245px minmax(0,1fr);gap:13px;padding:16px}.gridrow{grid-template-columns:minmax(0,1fr) repeat(4,18px);font-size:12px}.tools .hint{display:none}.stats{padding-inline:4px}.method{padding-inline:10px;gap:6px}.method h2{font-size:14px}.pill{font-size:11px}}
+@media(max-width:965px){.layout{display:flex;flex-direction:column;gap:14px}.layout main{order:0}.layout aside{order:1;position:static;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}.guide{margin-top:0}#mobileNav{display:flex;align-items:center;gap:7px;margin-bottom:12px}#select{flex:1;min-width:0;background:white;border:1px solid #cad9e1;border-radius:8px;padding:7px 10px;font-size:14px;color:var(--ink)}#mobileNav button{width:39px;height:37px;font-size:18px;line-height:1}.tools .hint{display:inline}canvas{height:clamp(180px,24vh,235px)}}
+@media(max-width:710px){header .wrap{padding:0 13px;gap:10px;min-height:48px}.brand{font-size:17px}.badge{padding-left:10px;font-size:12px}.sub,.tools .hint{display:none}.layout{padding:12px}.upper{align-items:center;gap:6px}#variants button{font-size:12px;padding:5px 8px}.tools{gap:4px;margin:10px 0}.tools button{font-size:11px}.tools .group button,.tools button.tool{padding-inline:7px}#cards{gap:8px}.method{padding:8px 8px;gap:5px;flex-wrap:wrap;min-height:59px}.method h2{font-size:13px;width:calc(100% - 30px)}.letter{font-size:12px;line-height:21px;min-width:21px}.pill{margin:0 auto 0 0;padding:2px 6px}.stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:6px}.stats div:nth-child(odd){border-left:0}.stats div:last-child{display:flex;justify-content:center;align-items:baseline;gap:7px;grid-column:span 2;border-top:1px solid #e5eef1;padding-top:5px}canvas{height:clamp(135px,37vw,205px)}.layout aside{grid-template-columns:1fr}#description{font-size:12px}#params{font-size:11px}.tools .group{margin-right:auto}.tools .push{margin-left:0}h1{font-size:20px}#counter{display:none}.reason{padding:7px 8px;font-size:11px}}
+@media(max-width:399px){.layout{padding:9px}#cards{gap:7px}.stats{padding-inline:0}#zoom{display:none}.method h2{font-size:12px}.group#variants{max-width:100%;flex-wrap:wrap}}
+@media(max-width:349px){#cards{grid-template-columns:1fr}.method{min-height:0}.method h2{width:auto}.pill{margin-left:auto;margin-right:0}.stats{grid-template-columns:repeat(5,minmax(0,1fr))}.stats div:last-child{display:block;grid-column:auto;border:0;padding:0}canvas{height:195px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><svg aria-hidden="true" width="28" height="30" viewBox="0 0 28 30" fill="none" stroke="#67e3ce" stroke-width="1.6" stroke-linejoin="round"><path d="M14 1 27 8v14l-13 7L1 22V8zM1 8l13 7 13-7M14 15v14M8 12v7l6 3 6-3v-7M8 12l6-4 6 4"/></svg>NeuroBuild</div>
+  <div class="badge">기초 연구 2</div><strong>형상 생성 비교</strong>
+  <span class="push sub">오프라인 · 읽기 전용</span>
+</div></header>
+<div class="layout wrap">
+<aside>
+  <section class="box">
+    <div class="heads"><h2>형상별 판정</h2><span id="progress"></span></div>
+    <div id="choices" aria-label="형상 선택"></div>
+  </section>
+  <section class="box guide">
+    <h2>결과를 읽는 법</h2>
+    <p><span class="mark ok">✓</span> 통과 &nbsp; <span class="mark bad">×</span> 미달 또는 실행 실패</p>
+    <p>위 집계는 본시험 11종입니다. 마지막 전시실은 따로 평가한 조합입니다.</p>
+    <p>통과하려면 체적 오차가 0.2% 이하여야 하며, 기준 표면의 표본점에서 생성한 표면까지의 최대 거리가 <b class="tol"></b> 이하여야 합니다. 표면 안팎과 입체 유효성을 확인하고 각 개구부의 관통 경로 81개를 검사합니다.</p>
+    <p>드래그로 회전하고 휠로 확대합니다. Shift를 누르고 드래그하면 화면을 옮길 수 있습니다. 두 번 누르면 처음 시점으로 돌아갑니다.</p>
+  </section>
+</aside>
+<main>
+  <div id="mobileNav"><select id="select" aria-label="형상 선택"></select><button class="tool" id="prev" aria-label="이전 형상">‹</button><button class="tool" id="next" aria-label="다음 형상">›</button></div>
+  <div class="upper">
+    <div><div id="counter"></div><h1 id="name"></h1></div>
+    <div class="group" id="variants" aria-label="치수 선택"></div>
+  </div>
+  <p id="description"></p>
+  <div id="params"></div>
+  <div class="tools">
+    <div class="group" id="views" aria-label="시점 선택"><button>입체</button><button>정면</button><button>평면</button></div>
+    <button class="tool" id="wire" aria-pressed="false">삼각망</button>
+    <button class="tool" id="less" aria-label="축소"><b>−</b></button><span id="zoom"></span><button class="tool" id="more" aria-label="확대"><b>+</b></button>
+    <button class="tool" id="reset">초기화</button>
+    <span class="push hint">시점 동기화 · 드래그로 회전</span>
+  </div>
+  <div id="cards"></div>
+  <footer>
+    <p>거리와 체적은 저장 후 다시 읽은 형상에서 측정했습니다. 화면에는 표시용 삼각형이 보입니다. 표본 최대 거리는 표면 전체의 오차를 보장하지 않습니다.</p>
+    <p>연산 수는 A–C의 형상 생성 연산을 셉니다. D는 삼각형 수를 별도로 표시합니다. 입력 크기는 생성 명령 또는 정점·삼각형을 기록한 JSON 바이트 수입니다. 생성 시간은 Linux에서 3회 측정한 중앙값입니다. A–C는 CAD 입체를, D는 삼각형을 생성합니다.</p>
+    <p>기하학 실험을 위한 합성 형상입니다. 구조 안전성과 시공성은 평가하지 않았습니다.</p>
+  </footer>
+</main>
+</div>
+<script>
+"use strict";
+const DATA=__NB_DATA__;
+function unpack(data,scale){
+  const raw=atob(data),result=[],prev=[0,0,0];
+  let i=0;
+  while(i<raw.length){
+    const row=[];
+    for(let j=0;j<3;j++){
+      let v=0,b,shift=0;
+      do{
+        if(i>=raw.length||shift>28)throw new Error("메시 데이터 오류");
+        b=raw.charCodeAt(i++);v|=(b&127)<<shift;shift+=7;
+      }while(b&128);
+      prev[j]+=(v>>>1)^-(v&1);row.push(prev[j]/scale);
+    }
+    result.push(row);
+  }
+  return result;
+}
+function decode(c){
+  for(const v of c.variants)for(const r of v.rows){
+    if(r.points&&!r.verts) {
+      r.verts=unpack(r.points,1000);r.tris=unpack(r.cells,1);
+    }
+  }
+}
+const $=id=>document.getElementById(id);
+const methods={A:'직육면체 조합',B:'단면 밀어내기',C:'회전·경로·단면 연결',D:'직접 메시'};
+const keys=Object.keys(methods), cases=DATA.cases, tol=DATA.tolerance??2;
+const num=(v,k=2)=>v==null||!Number.isFinite(+v)?'—':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:k});
+const small=(n,k)=>n!=null&&n>0&&n<10**(-k)?'<'+(10**(-k)).toFixed(k):num(n,k);
+const params=s=>typeof s==='object'&&s?Object.entries(s).map(([k,v])=>k+' = '+v).join('   ·   '):s||'';
+function el(t,c,s){const n=document.createElement(t);if(c)n.className=c;if(s!=null)n.textContent=s;return n}
+function press(n,on){n.setAttribute('aria-pressed',String(on))}
+const expandIcon='<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M1 6V1h5m4 0h5v5m0 4v5h-5m-4 0H1v-5"/></svg>';
+const closeIcon='<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M1 6h5V1m4 0v5h5m0 4h-5v5m-4 0v-5H1"/></svg>';
+let index=Math.max(0,cases.findIndex(c=>c.key==='dome')),variant=0,maximized='',view=0,wire=false,zoom=1,panX=0,panY=0,az=.4,elv=.25;
+let models=[],common=null;
+function current(c){return c.variants[variant]||c.variants[0]}
+function methodRow(c,k){return current(c).rows.find(r=>r.method===k)}
+function menu(){
+  $('choices').replaceChildren();const head=el('div','gridrow');head.append(el('span','',current(cases[index]).label));for(const k of keys)head.append(el('span','',k));$('choices').append(head);
+  const combined=[0,0,0,0];
+  cases.forEach((c,i)=>{
+    const b=el('button','gridrow');b.append(el('span','',c.key==='held'?'별도 전시실':c.name));press(b,i===index);
+    const status=keys.map((k,j)=>{
+      const r=methodRow(c,k),ok=r?.pass;if(ok&&c.key!=='held')combined[j]++;
+      const sp=el('span'),m=el('span','mark '+(ok?'ok':'bad'),r?(ok?'✓':'×'):'—');sp.append(m);b.append(sp);
+      return k+' '+(r?(ok?'통과':'미달'):'미측정');
+    });
+    b.title=c.name+' · '+status.join(' · ');b.setAttribute('aria-label',b.title);
+    b.onclick=()=>{navigate(i);if(window.innerWidth<=965)window.scrollTo(0,0)};
+    $('choices').append(b);
+  });
+  const foot=el('div','gridrow');foot.append(el('span','','본시험 통과'));
+  combined.forEach(n=>foot.append(el('span','',n)));$('choices').append(foot);
+  $('progress').textContent=combined.reduce((a,b)=>a+b,0)+' / '+cases.filter(c=>c.key!=='held').length*4+' 통과';
+  $('select').value=index;
+}
+function refresh(){
+  const c=cases[index],v=current(c);
+  $('counter').textContent='형상 '+String(index+1).padStart(2,'0')+' / '+String(cases.length).padStart(2,'0');
+  $('name').textContent=c.name;$('description').textContent=c.description||'';$('params').textContent=params(v.params);
+  $('variants').replaceChildren();
+  c.variants.forEach((vv,i)=>{const b=el('button','',vv.label);press(b,i===variant);b.onclick=()=>{variant=i;refresh()};$('variants').append(b)});
+  $('cards').replaceChildren();models=[];
+  for(const k of keys){
+    const r=methodRow(c,k)||{method:k},card=el('article','card'),h=el('div','method');
+    const button=el('button','expand');
+    button.onclick=()=>{maximized=maximized===k?'':k;focusCard()};
+    const status=r.pass?'통과':r.pass===false?((r.tris||[]).length?'미달':'생성 실패'):'미측정';
+    h.append(el('span','letter',k),el('h2','',methods[k]),el('span','push pill '+(r.pass?'ok':'bad'),status),button);
+    const canvas=el('canvas');canvas.tabIndex=0;canvas.setAttribute('aria-label',c.name+' '+k+' · 화살표 키로 회전, 더하기와 빼기로 확대 및 축소');
+    const stats=el('dl','stats');
+    function metric(label,value,unit='',exceed=false){const div=el('div'),dd=el('dd',exceed?'exceed':'',value);if(unit&&value!=='—')dd.append(el('small','',unit));div.append(el('dt','',label),dd);stats.append(div)}
+    metric('표본 최대 거리',small(r.error_mm,3),'mm',r.error_mm>tol);
+    metric('체적 오차',small(r.volume_pct,3),'%',Math.abs(r.volume_pct)>.2);
+    metric(k==='D'?'삼각형 수':'연산 수',num(r.ops,0));
+    metric('입력 크기',num(r.bytes,0),'B');
+    metric('생성 시간',small(r.ms,2),'ms');
+    card.append(h,canvas,stats);
+    if(!r.pass&&r.reason){const d=el('details','reason');d.append(el('summary','','판정 사유'),el('p','',r.reason));card.append(d)}
+    $('cards').append(card);models.push({k,card,button,canvas,r,ctx:canvas.getContext('2d',{alpha:true})});controls(canvas);
+  }
+  menu();focusCard();
+}
+function focusCard(){
+  $('cards').classList.toggle('focus',!!maximized);
+  for(const m of models){
+    const active=maximized===m.k;m.card.classList.toggle('active',active);m.button.innerHTML=active?closeIcon:expandIcon;
+    m.button.title=active?'네 가지 방식 함께 보기':m.k+' 크게 보기';m.button.setAttribute('aria-label',m.button.title);
+  }
+  paint();
+}
+function navigate(i){
+  index=(i+cases.length)%cases.length;
+  decode(cases[index]);
+  if(!cases[index].variants[variant])variant=0;
+  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+  for(const v of cases[index].variants)for(const r of v.rows)for(const p of r.verts||[])for(let a=0;a<3;a++){
+    min[a]=Math.min(min[a],p[a]);max[a]=Math.max(max[a],p[a]);
+  }
+  common=min[0]===Infinity?[0,0,0]:min.map((n,d)=>(n+max[d])/2);
+  home();refresh();
+}
+function camera(i){
+  view=i;
+  const type=cases[index].key;
+  [az,elv]=i===1?[0,0]:i===2?[0,Math.PI/2]:['arch','oculus','box'].includes(type)?[.40,.22]:['curve','bend','stairs'].includes(type)?[.72,.65]:[.57,.39];
+  paint();
+}
+function home(){zoom=1;panX=panY=0;camera(0)}
+function magnify(z){zoom=Math.min(7,Math.max(.38,zoom*z));paint()}
+function orbit(dx,dy){view=-1;az+=dx;elv=Math.max(-Math.PI/2,Math.min(Math.PI/2,elv+dy));paint()}
+function controls(canvas){
+  let drag=null;
+  canvas.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,pan:e.shiftKey};
+  };
+  canvas.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+    if(drag.pan){panX+=dx;panY+=dy;paint()}else orbit(dx*.009,dy*.009);
+  };
+  canvas.onlostpointercapture=()=>{drag=null};
+  canvas.ondblclick=home;
+  canvas.addEventListener('wheel',e=>{if(e.ctrlKey)return;e.preventDefault();magnify(Math.exp(Math.sign(-e.deltaY)*.14))},{passive:false});
+  canvas.onkeydown=e=>{
+    const key=e.key,a=.16;
+    if(key==='ArrowLeft')orbit(-a,0);else if(key==='ArrowRight')orbit(a,0);else if(key==='ArrowUp')orbit(0,a);else if(key==='ArrowDown')orbit(0,-a);
+    else if(key==='+'||key==='=')magnify(1.2);else if(key==='-')magnify(1/1.2);else if(key==='0')home();else return;
+    e.preventDefault();
+  };
+}
+// Orthographic software rasterization. The same centre, basis and scale apply to all methods and both dimension sets.
+let scheduled=0;
+function paint(){
+  if(!scheduled)scheduled=requestAnimationFrame(render);
+}
+function render(){
+  scheduled=0;
+  const shown=models.filter(m=>!maximized||m.k===maximized);
+  if(!shown.length||!shown[0].canvas.clientWidth)return;
+  Array.from($('views').children).forEach((b,i)=>press(b,view===i));
+  $('zoom').textContent=Math.round(zoom*100)+'%';
+  const ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(elv),se=Math.sin(elv);
+  const basis=[[ca,sa*se,sa*ce],[sa,-ca*se,-ca*ce],[0,-ce,se]];
+  const w=shown[0].canvas.clientWidth,h=shown[0].canvas.clientHeight;
+  let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity;
+  const [ox,oy,oz]=common;
+  for(const v of cases[index].variants)for(const r of v.rows)for(const pt of r.verts||[]){
+    const x=pt[0]-ox,y=pt[1]-oy,z=pt[2]-oz;
+    const x1=ca*x+sa*y,y1=(sa*x-ca*y)*se-ce*z;
+    loX=Math.min(loX,x1);hiX=Math.max(hiX,x1);loY=Math.min(loY,y1);hiY=Math.max(hiY,y1);
+  }
+  if(!Number.isFinite(loX)){loX=loY=-1;hiX=hiY=1}
+  const s=zoom*Math.min((w-30)/Math.max(.01,hiX-loX),(h-26)/Math.max(.01,hiY-loY));
+  const cx=panX+w/2-s*(loX+hiX)/2,cy=panY+h/2-s*(loY+hiY)/2;
+  const pixelRatio=Math.min(2,Math.max(1.5,window.devicePixelRatio||1),Math.sqrt(1650000/(w*h)));
+  for(const m of shown){
+    const {r,canvas,ctx}=m,W=Math.floor(w*pixelRatio),H=Math.floor(h*pixelRatio);
+    if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+    ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
+    ctx.clearRect(0,0,w,h);
+    if(!r.verts?.length||!r.tris?.length){
+      ctx.fillStyle='#6e8290';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('표시할 형상 없음',w/2,h/2);continue;
+    }
+    if(!m.pos||m.pos.length!==r.verts.length*3)m.pos=new Float64Array(r.verts.length*3);
+    const p=m.pos;let i=0;
+    for(const pt of r.verts){
+      const x=pt[0]-ox,y=pt[1]-oy,z=pt[2]-oz;
+      p[i++]=(cx+s*(ca*x+sa*y))*pixelRatio;
+      p[i++]=(cy+s*((sa*x-ca*y)*se-ce*z))*pixelRatio;
+      p[i++]=s*((sa*x-ca*y)*ce+se*z)*pixelRatio;
+    }
+    raster(m,W,H,pixelRatio);
+    axes(ctx,w,h,basis,s);
+  }
+}
+function raster(m,w,h,d){
+  const ctx=m.ctx,p=m.pos;
+  if(!m.image||m.image.width!==w||m.image.height!==h){
+    m.image=ctx.createImageData(w,h);m.z=new Float32Array(w*h);
+  }
+  const z=m.z,pix=m.image.data;
+  pix.fill(0);z.fill(-Infinity);
+  for(const f of m.r.tris){
+    const i=f[0]*3,j=f[1]*3,k=f[2]*3;
+    const x=p[i],y=p[i+1],t=p[i+2],x1=p[j],y1=p[j+1],x2=p[k],y2=p[k+1];
+    const a=x1-x,b=y1-y,c=p[j+2]-t,l=x2-x,n=y2-y,o=p[k+2]-t;
+    const det=a*n-b*l;
+    if(Math.abs(det)<1e-9)continue;
+    const x0=Math.max(0,Math.ceil(Math.min(x,x1,x2)-.5)),xx=Math.min(w-1,Math.floor(Math.max(x,x1,x2)-.5));
+    const y0=Math.max(0,Math.ceil(Math.min(y,y1,y2)-.5)),yy=Math.min(h-1,Math.floor(Math.max(y,y1,y2)-.5));
+    if(x0>xx||y0>yy)continue;
+    const u=b*o-c*n,v=c*l-a*o,scale=Math.sign(det)/Math.hypot(u,v,det);
+    const nx=u*scale,ny=v*scale,nz=det*scale;
+    const light=Math.min(1,.23+.56*Math.max(0,-.38*nx-.65*ny+.65*nz)+.18*nz+.10*(1-Math.abs(ny)));
+    const red=26+92*light,green=60+129*light,blue=74+130*light;
+    const dx1=n/det,dy1=-l/det,dx2=-b/det,dy2=a/det;
+    const step=dx1*c+dx2*o;
+    const wa=wire?.58*d*Math.hypot(dx1,dy1):0,wb=wire?.58*d*Math.hypot(dx2,dy2):0;
+    const wc=wire?.58*d*Math.hypot(dx1+dx2,dy1+dy2):0;
+    for(let py=y0;py<=yy;py++){
+      const dh=py+.5-y,ds=x0+.5-x;
+      let q=ds*dx1+dh*dy1,r=ds*dx2+dh*dy2,depth=t+q*c+r*o,idx=py*w+x0;
+      for(let px=x0;px<=xx;px++,idx++,q+=dx1,r+=dx2,depth+=step){
+        if(q< -1e-8||r< -1e-8||q+r>1.00000001||depth<z[idx])continue;
+        z[idx]=depth;
+        const mul=wire&&(q<wa||r<wb||q+r>1-wc)?.52:1,offset=idx*4;
+        pix[offset]=red*mul;pix[offset+1]=green*mul;pix[offset+2]=blue*mul;pix[offset+3]=255;
+      }
+    }
+  }
+  for(let i=w+1,end=w*(h-1)-1;i<end;i++){
+    const zz=z[i];if(zz===-Infinity)continue;
+    if(zz-z[i-1]>7||zz-z[i+1]>7||zz-z[i-w]>7||zz-z[i+w]>7){
+      const off=i*4;pix[off]*=.64;pix[off+1]*=.64;pix[off+2]*=.64;
+    }
+  }
+  ctx.putImageData(m.image,0,0);
+}
+function axes(ctx,w,h,basis,scale){
+  const tiny=w<235;ctx.save();
+  ctx.translate(tiny?22:30,h-(tiny?22:28));ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font=(tiny?'8':'10')+'px sans-serif';ctx.lineWidth=1.3;
+  const size=tiny?11:15;
+  basis.forEach(([x,y],i)=>{
+    if(x*x+y*y<.015)return;
+    const color=['#b95640','#14806c','#316caf'][i];
+    ctx.strokeStyle=ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(size*x,size*y);ctx.stroke();
+    ctx.fillText('XYZ'[i],(size+6)*x,(size+6)*y);
+  });
+  ctx.restore();ctx.save();
+  const max=Math.min(w*.23,90)/scale,unit=10**Math.floor(Math.log10(max)),v=unit*(max/unit>=5?5:max/unit>=2?2:1),len=v*scale;
+  ctx.translate(w-10,h-11);ctx.strokeStyle=ctx.fillStyle='#476679';ctx.lineWidth=1.1;ctx.textAlign='right';
+  ctx.beginPath();ctx.moveTo(-len,-3);ctx.lineTo(-len,0);ctx.lineTo(0,0);ctx.lineTo(0,-3);ctx.stroke();
+  ctx.font=(tiny?'9':'11')+'px sans-serif';ctx.fillText(num(v,2)+' mm',0,-6);ctx.restore();
+}
+Array.from($('views').children).forEach((b,i)=>{b.onclick=()=>{panX=panY=0;camera(i)}});
+$('reset').onclick=home;
+$('less').onclick=()=>magnify(1/1.25);$('more').onclick=()=>magnify(1.25);
+$('wire').onclick=()=>{wire=!wire;press($('wire'),wire);paint()};
+$('next').onclick=()=>navigate(index+1);$('prev').onclick=()=>navigate(index-1);
+$('select').onchange=e=>navigate(+e.target.value);
+cases.forEach((item,i)=>{const o=el('option','',String(i+1).padStart(2,'0')+' · '+item.name);o.value=i;$('select').append(o)});
+document.querySelectorAll('.tol').forEach(n=>{n.textContent=num(tol)+' mm'});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&maximized){maximized='';focusCard()}});
+window.addEventListener('resize',paint);
+if(document.fonts)document.fonts.ready.then(paint);
+navigate(index);
+</script>
+</body>
+</html>
