@@ -87,6 +87,10 @@ try{
     const actual=await evaluate('[...document.querySelectorAll("#diag tr[data-format='+f+'] td")].slice(1).map(t=>t.textContent)')
     assert.deepEqual(actual,[row.success+' / 36',row.relation+' / 18',row.numeric+' / 18',row.copy+' / 6'])
   }
+  if(data.reading?.length){
+    const actual=await evaluate('(()=>{const s=document.querySelector("#diag select");return [...s.options].map(o=>{s.value=o.value;s.onchange();return [...document.querySelectorAll("#diag pre")].map(p=>p.textContent)})})()')
+    assert.deepEqual(actual,data.reading.map(r=>[r.question,r.response,JSON.stringify(r.answer)]))
+  }
   await grab('diagnostics')
   await click('#mode [data-key=study]')
   if(!await evaluate(q('#contrast')+'.disabled'))await click('#contrast')
@@ -153,7 +157,7 @@ try{
   }
   assert.deepEqual(browser.exceptions,[])
   assert.deepEqual(browser.blocked,[])
-  const summary={demo:!!data.demo,embeddedMatches:true,tasks:ids.length,requests:data.cases.length,responses:checked,
+  const summary={demo:!!data.demo,embeddedMatches:true,reading:data.reading?.length,tasks:ids.length,requests:data.cases.length,responses:checked,
     first:{id:selected.id,seed:selected.seed,step:first[2],initialMatchThenMismatch:hasBreak},
     stepIds:[...new Set(data.cases.flatMap(c=>c.steps.map(s=>s.id)))],
     steps,missing,unmeasured,shapes,metrics,widths,exceptions:browser.exceptions,externalRequests:browser.blocked}

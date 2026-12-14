@@ -62,7 +62,7 @@ const html=`<!doctype html>
 <div id="notice" role="alert" hidden></div>
 <section class="head">
  <div><div class="eyebrow">설계 의도와 재편집</div><h1>설계 명령 형식 비교</h1></div>
- <nav id="mode" aria-label="검토 자료"><button data-key="study">설계 작성</button><button data-key="diag">읽기와 옮겨 쓰기</button></nav>
+ <nav id="mode" aria-label="검토 자료"><button data-key="study">형상 비교</button><button data-key="diag">성적과 읽기 진단</button></nav>
 </section>
 <section id="study">
  <div class="selectors">
@@ -72,7 +72,7 @@ const html=`<!doctype html>
   <button id="contrast">최초 충족 → 편집 미달</button>
  </div>
  <div class="request">
-  <div class="eyebrow">한국어 요청</div><p id="prompt"></p>
+  <div class="eyebrow" id="group">한국어 요청</div><p id="prompt"></p>
  </div>
  <div class="tools">
   <div id="pose" class="segments" role="group" aria-label="시점">
@@ -445,6 +445,7 @@ function review(T) {
     const panels=$('panels')
     panels.replaceChildren()
     $('commands').replaceChildren()
+    $('group').textContent=current.kind==='copy'?'옮겨 쓰기 진단 · 연산 순서 제공 · 본시험 집계 제외':current.group+' · 한국어 요청'
     $('prompt').textContent=current.request
     for(const f of formats){
       const r=current.runs[f]
@@ -519,6 +520,20 @@ function review(T) {
       const p=make('p')
       p.append(make('b',title),make('span',msg))
       root.append(p)
+    }
+    if(data.reading?.length){
+      const sel=make('select')
+      const detail=make('div')
+      sel.setAttribute('aria-label','읽기 응답')
+      select(sel,data.reading.map((r,i)=>[i,r.key]),0)
+      sel.onchange=()=>{
+        const r=data.reading[+sel.value]
+        detail.replaceChildren(make('pre',r.question),make('h3','모델 응답'),
+          make('pre',r.response),make('h3','독립 기준'),make('pre',JSON.stringify(r.answer)),
+          make('p','관계 '+(r.relation?'충족':'미달')+' · 수치 '+(r.numeric?'충족':'미달')))
+      }
+      root.append(make('h2','읽기 응답 대조'),sel,detail)
+      sel.onchange()
     }
     root.append(make('p','세 시드는 같은 과제의 반복입니다. 장면, 제공 정보와 과제 수가 다른 진단을 직접적인 형식 우열의 증거로 쓰지 않습니다.','note'))
   }
