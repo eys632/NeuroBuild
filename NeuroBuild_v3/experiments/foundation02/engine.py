@@ -107,7 +107,7 @@ def build(method,parts):
         objects.append(s)
     if method=='D':
         return (verts,faces),[verts,faces],len(faces)
-    return (objects[0] if len(objects)==1 else Part.makeCompound(objects)),recipes,ops
+    return (objects[0] if len(objects)==1 else Part.Compound(objects)),recipes,ops
 
 
 def reload_shape(method,shape,folder):

@@ -17,17 +17,29 @@ def reference(parts):
     pts=[]; normals=[]
     count=0
     vol=0.
+    rays=[]
     for part in parts:
         k,p=part['key'],part['p']
         target,n=oracle.probes(k,p)
         a=math.radians(part.get('zdeg',0))
         c,s=math.cos(a),math.sin(a)
         rot=np.array([[c,s,0],[-s,c,0],[0,0,1.]])
-        pts.append(target@rot+part.get('move',[0,0,0]))
+        shift=part.get('move',[0,0,0])
+        pts.append(target@rot+shift)
+        # Supplement after negative control: traverse the full wall, including
+        # the skins. Each line lies strictly inside the intended opening.
+        if k in ('arch','oculus'):
+            for t in np.linspace(-.9,.9,9):
+                dx=t*p['R']
+                dz=math.sqrt(p['R']**2-dx**2)
+                bottom=0. if k=='arch' else p['h']-dz
+                top=p['h']+dz
+                for z in np.linspace(bottom+5,top-5,9):
+                    rays.append(np.array([[dx,-5,z],[dx,p['T']+5,z]])@rot+shift)
         normals.append(n@rot)
         count+=p['N'] if k=='stairs' else 1
         vol+=oracle.volume(k,p)
-    return np.concatenate(pts),np.concatenate(normals),count,vol
+    return np.concatenate(pts),np.concatenate(normals),count,vol,rays
 
 
 def topology(v,f):
@@ -66,8 +78,32 @@ def signed_distance(v,f):
     return lambda p: np.array([dist.EvaluateFunction(point) for point in p])
 
 
+def crossings(v,f,rays):
+    """Count blocked segments through the opening using direct intersections."""
+    if not rays:
+        return 0
+    a,b,c=v[f].transpose(1,0,2)
+    u,w=b-a,c-a
+    blocked=0
+    for start,end in rays:
+        d=end-start
+        h=np.cross(d,w)
+        denom=np.einsum('ij,ij->i',u,h)
+        valid=np.abs(denom)>1e-10
+        inv=np.divide(1.,denom,out=np.zeros_like(denom),where=valid)
+        delta=start-a
+        q=np.cross(delta,u)
+        x=inv*np.einsum('ij,ij->i',delta,h)
+        y=inv*np.einsum('ij,j->i',q,d)
+        t=inv*np.einsum('ij,ij->i',w,q)
+        eps=1.e-9
+        hit=valid & (x>=-eps) & (y>=-eps) & (x+y<=1+eps) & (t>=-eps) & (t<=1+eps)
+        blocked+=int(hit.any())
+    return blocked
+
+
 def check(vertices,faces,ref,solid_volume=None,solid_count=None):
-    xyz,n,target_count,target_volume=ref
+    xyz,n,target_count,target_volume,rays=ref
     v=np.asarray(vertices,dtype=np.float64)
     f=np.asarray(faces,dtype=np.int64)
     comps,mv=topology(v,f)
@@ -76,9 +112,10 @@ def check(vertices,faces,ref,solid_volume=None,solid_count=None):
     distance=signed_distance(v,f)
     residual=np.abs(distance(xyz))
     errors=np.count_nonzero(distance(xyz-MM*n)>=0)+np.count_nonzero(distance(xyz+MM*n)<=0)
-    passed={'components': (comps==target_count and (solid_count is None or solid_count==target_count)),
+    blocked=crossings(v,f,rays)
+    passed={'passage':blocked==0,'components': (comps==target_count and (solid_count is None or solid_count==target_count)),
             'volume':bool(delta<=PCT),'surface':bool(residual.max()<=MM),'sides':bool(errors==0)}
-    return dict(checks=passed,passed=all(passed.values()),volume_pct=delta,measured_mm3=actual,
+    return dict(paths=len(rays),blocked=blocked,checks=passed,passed=all(passed.values()),volume_pct=delta,measured_mm3=actual,
                 reference_mm3=target_volume,tri_mm3=mv,components=comps,triangles=len(f),
                 probes=len(xyz),error_mm=float(residual.max()),p95_mm=float(np.percentile(residual,95)),
                 worst_at_mm=xyz[residual.argmax()].tolist(),wrong_sides=int(errors))
