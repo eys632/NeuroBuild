@@ -238,7 +238,8 @@ def kit(r, p):
 def frame(r, p):
     shape = r.shapes["o"]
     # Infer the long axis directly from the distribution of final box vertices.
-    center = shape.CenterOfMass
+    # Part.read can return the generic Shape wrapper. Read the sole typed solid.
+    center = shape.Solids[0].CenterOfMass
     xy = [(pt.Point.x-center.x, pt.Point.y-center.y) for pt in shape.Vertexes]
     a = atan2(2*sum(x*y for x,y in xy), sum(x*x-y*y for x,y in xy))/2 % pi
     dx, dy = center.x-1000, center.y-800
