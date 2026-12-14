@@ -7,7 +7,9 @@ def section9(r, label, shape, point, axis, goal):
     return spans
 
 
-def orthogonal9(r, bounds, volume, axes, classify):
+def material9(r, bounds, volume, axes, classify):
+    design_axes = [a[:] for a in axes]
+    r.data['targets'] = design_axes
     solid = r.shapes['o']
     r.mm('전체 외곽 오차', mismatch(limits(solid), bounds))
     r.volume('o', '재료 체적', volume)
@@ -20,15 +22,12 @@ def orthogonal9(r, bounds, volume, axes, classify):
             # design boundary, use the measured section and volume checks.
             errors = cells['errors'][name]
             def inner(cell):
+                # Every blocked Z slab already exceeds MATERIAL, even when
+                # adjacent to the entry or exit face. Only XY edges may move.
+                directions = 'xy' if name=='blocked' else 'xyz'
                 return all(min(abs((a+b)/2-v) for v in goals)>LENGTH
-                           for (a,b), goals in zip((cell[k] for k in 'xyz'), design_axes))
-            design_axes = [a[:] for a in r.data['targets']]
+                           for (a,b), goals in zip((cell[k] for k in directions), design_axes))
             r.add(name, sum(e['mm3'] for e in errors if inner(e)), 0, 'mm³')
-
-
-def material9(r, bounds, volume, axes, classify):
-    r.data['targets'] = [a[:] for a in axes]
-    orthogonal9(r,bounds,volume,axes,classify)
 
 
 def slot9(r,c,p):
