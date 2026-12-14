@@ -1,10 +1,10 @@
 # NeuroBuild 기초 연구 1 · 벽을 늘려도 창이 의도한 곳에 있으려면
 
-2026-12-14 KST · 기준 소스 `5bd2b30` · [한 장 비교 화면](01_wall_window.html) · [실행 전 조건](../../experiments/foundation01/protocol.md)
+2026-12-14 KST · 중간 보고 기준 `84d5ea6` · [한 장 비교 화면](01_wall_window.html) · [실행 전 조건](../../experiments/foundation01/protocol.md)
 
 **저장해야 하는 핵심은 무엇을 기준으로 어떤 관계를 유지할 것인가이다.** 두 창은 6 m 벽에서 같은 3 m에 있다. A의 입력은 시작점과 고정 거리 3 m다. B의 입력은 두 끝과 등거리라는 규칙이다. 현재의 숫자 3 m, 벽의 ID, 뚫린 형상이 모두 같아도 다음 편집에서 필요한 답은 다르다. 어느 규칙인지 모르면 현재 위치만으로 추정하지 말고 사용자의 결정을 받는다.
 
-**현재 관찰 범위**. 1차원 수식의 저장·재개방 및 원문 재전달 없는 재편집과 기존 NeuroBuild 입력 계약을 실행해 확인했다. FreeCAD, Open CASCADE, Revit에서 이번 실험의 실체를 측정한 결과는 아직 없다. 게스트 브로커에 연결되지 않아 신규 합성 IFC도 미측정이다. **기초 연구 1의 CAD 재현은 미완료**다. 아래의 예상값, 수식 시험, 소스 확인, CAD 실측을 섞지 않았다.
+**실측 결론**　FreeCAD 26.3에서 10 m 벽을 저장하고 닫은 뒤 새 프로세스로 열어 8 m로 줄였다. A의 개구부 중심은 3 m, B는 4 m였다. B의 식만 지운 사본을 12 m로 늘리면 5 m에 머물렀다. 기둥만 각각 1 m씩 옮긴 별도 대조에서도 표지판의 실제 중심이 저장한 기준을 따라갔다. **IFC 실험은 VM 사전 검사에서 중단됐으며 Revit도 미검증이다.**
 
 ## 1. 조작과 예상값
 
@@ -35,13 +35,13 @@
 
 관찰한 것은 **계산 결과**다. 이 시험에는 3D 입체, 두께, IFC, 재료, CAD 내부 종속성 갱신이 없다. 기둥 비교에서는 두 기둥의 고유 식별자, 각 기둥의 모서리 좌표와 단면 폭으로 중심축을 얻는 정보가 추가됐다. 표지판 폭 600 mm도 중심에서 모서리를 구하는 데 사용했다. 두 번째 기둥만 옮겼다. B 사본에서 중심식을 숫자 5000으로 바꾸면 12 m의 중앙 6000으로 이동하지 않았다. 순환 참조와 사라진 기준은 모두 거부했다.
 
-## 3. 도구별 근거와 아직 필요한 시험
+## 3. 도구별 소스와 문서 근거
 
 ### Open CASCADE · 공식 문서와 소스 확인
 
 [MakeBox](https://dev.opencascade.org/doc/refman/html/class_b_rep_prim_a_p_i___make_box.html)는 기준점 또는 축계와 세 치수를 받아 박스를 만든다. [BRepAlgoAPI_Cut](https://dev.opencascade.org/doc/refman/html/class_b_rep_algo_a_p_i___cut.html)은 남길 벽을 인수로, 뺄 입체를 도구로 받아 Build 후 결과 Shape를 돌려준다. [OCCT 7.9.2의 차집합 구현](https://github.com/Open-Cascade-SAS/OCCT/blob/V7_9_2/src/BRepAlgoAPI/BRepAlgoAPI_Cut.cxx#L40-L46)과 [불리언 연산의 두 입력](https://github.com/Open-Cascade-SAS/OCCT/blob/V7_9_2/src/BRepAlgoAPI/BRepAlgoAPI_BooleanOperation.cxx#L188-L199)을 대조했다. 이 소스 버전은 실제 실행 버전과 구별한다.
 
-기본 연산에서 10 m라면 호출자가 새 벽 길이 10000과 커터의 X(A 2500, B 4500)를 공급한다. B에서 호출자가 4500을 계산해 건네면 자동으로 유지된 증거가 되지 않는다. 기존 커터를 재사용하는 대조에서는 중심이 3000에 남을 것으로 예상한다. [OCAF 문서 계층](https://dev.opencascade.org/doc/overview/html/occt_user_guides__ocaf.html)에는 데이터와 의존성을 관리할 별도 수단이 있다. 이 비교의 범위는 기본 입체 연산 호출까지다.
+기본 연산에서 10 m라면 호출자가 새 벽 길이 10000과 커터의 X(A 2500, B 4500)를 공급한다. B에서 호출자가 4500을 계산해 건네면 자동으로 유지된 증거가 되지 않는다. 기존 커터를 재사용하는 대조의 사전 예상값은 중심 3000이다. [OCAF 문서 계층](https://dev.opencascade.org/doc/overview/html/occt_user_guides__ocaf.html)에는 데이터와 의존성을 관리할 별도 수단이 있다. 이 비교의 범위는 기본 입체 연산 호출까지다.
 
 ### FreeCAD · 26.3 공식 소스 확인
 
@@ -55,7 +55,7 @@
 |벽이 바뀌면 어디까지 갱신하나?|[의존 순서와 재계산 전파](https://github.com/FreeCAD/FreeCAD/blob/26.3/src/App/Document.cpp#L2928-L2997)는 속성 또는 객체 단위로 영향받는 대상을 찾는다. A에서도 차집합의 Base는 바뀐다. B에서는 Cutter의 배치 역시 Wall.Length에 의존한다.|
 |문서에 무엇이 남나?|[식의 경로·내용 저장과 읽기](https://github.com/FreeCAD/FreeCAD/blob/26.3/src/App/PropertyExpressionEngine.cpp#L431-L483), [복구 시 다시 연결하는 코드](https://github.com/FreeCAD/FreeCAD/blob/26.3/src/App/PropertyExpressionEngine.cpp#L523-L553), [재개방 시 평가 조건](https://github.com/FreeCAD/FreeCAD/blob/26.3/src/App/PropertyExpressionEngine.cpp#L664-L681)을 확인했다. 직후 화면이 같아도 다음 편집까지 관찰해야 한다.|
 
-`Cutter.Placement.Base.x`에 A는 `3000 mm - Length / 2`, B는 `(Wall.Length - Length) / 2`를 연결하도록 준비했다. 식 안의 Length는 절삭체 자신의 X 치수다. [FreeCAD 식 문서](https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/Expressions.md)와 [식 제거를 받는 Python 인터페이스](https://github.com/FreeCAD/FreeCAD/blob/26.3/src/App/DocumentObjectPyImp.cpp#L405-L433)가 근거다. 90° 조건은 같은 로컬 관계를 가진 장면 전체를 회전한다. 회전된 형상에서 월드 범위를 검사한 뒤 벽 축으로 되돌려 잰다. 벽만 회전시키고 창을 자동 추종시키는 추가 시험과 구분한다.
+`Cutter.Placement.Base.x`에 A는 `3000 mm - Length / 2`, B는 `(Wall.Length - Length) / 2`를 연결했다. 식 안의 Length는 절삭체 자신의 X 치수다. [FreeCAD 식 문서](https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/Expressions.md)와 [식 제거를 받는 Python 인터페이스](https://github.com/FreeCAD/FreeCAD/blob/26.3/src/App/DocumentObjectPyImp.cpp#L405-L433)가 근거다. 90° 조건은 같은 로컬 관계를 가진 장면 전체를 회전한다. 회전된 형상에서 월드 범위를 검사한 뒤 벽 축으로 되돌려 잰다. 벽만 회전시키고 창을 자동 추종시키는 추가 시험과 구분한다.
 
 ### Revit · 문서 근거만 확인
 
@@ -79,46 +79,120 @@ Autodesk의 [창 배치 7단계](https://help.autodesk.com/cloudhelp/2026/ENU/Re
 
 **건축 의미**. [IFC4 IfcOpeningElement](https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/schema/ifcproductextension/lexical/ifcopeningelement.htm)에는 벽 W와 개구부 O를 연결하는 IfcRelVoidsElement가 있다. [IfcRelFillsElement](https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/schema/ifcproductextension/lexical/ifcrelfillselement.htm)는 O와 창 F를 연결한다. 개구부에는 얕은 홈도 포함되므로 연결만으로 관통을 확정하지 않는다. 반대로 Part 차집합만으로는 창의 식별자와 채움 관계가 생기지 않는다. IFC4에는 [제약 연계](https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/schema/ifccontrolextension/lexical/ifcrelassociatesconstraint.htm)도 있다. 여기서는 위 두 연결만으로 A와 B가 구별되지 않는다는 범위까지 판단한다. 구속을 직렬화하는 구현과 이를 재편집할 때 수행하는 구현을 모두 확인해야 한다.
 
-## 4. CAD 실측 기록
+## 4. 실제 입체를 잘라서 확인한 결과
 
-아래 ‘—’는 값이 없다는 뜻이다. 0건이나 통과로 해석하지 않는다. 측정 전 정한 규약의 SHA-256은 `271158F062516697524528AC180ABE04664A59178BE23D7168AEE811C00579EF`다.
+### 실행 환경과 측정
 
-|원본 문서에서 확인할 항목|A 실측|B 실측|근거 상태|
-|---|---|---|---|
-|6 m에서 중심·폭|—|—|FreeCAD 미실행|
-|10 m에서 중심·폭|—|—|FreeCAD 미실행|
-|저장 후 다른 프로세스에서 식과 Base·Tool 확인|—|—|FCStd 미생성|
-|8 m에서 중심·폭|—|—|FreeCAD 미실행|
-|B 사본의 식 삭제 후 재개방 및 12 m 편집|해당 없음|—|미실행|
-|90° 장면에서 같은 단계 반복|—|—|미실행|
-|높이 1.4 m의 관통·잔류 구멍과 체적|—|—|OCCT 실측 없음|
-|W·O·F 연결, GUID·폭·회전·턱|—|—|IFC VM 미연결|
-|IFC 재가져오기 뒤의 객체·관계|—|—|VM 미연결, 직접 길이 편집 미지원|
-|두 기둥 사이 표지판 실체의 중심|—|—|수식만 시험|
+- [공식 다운로드](https://www.freecad.org/download/)의 [26.3 Windows x86-64 포터블](https://github.com/FreeCAD/FreeCAD/releases/tag/26.3)을 `.tools/FreeCAD-26.3/`에 풀었다. 공식 릴리스 자산의 크기 361,281,290바이트와 SHA-256 `097f7bb05e43770583599ed9f079ae3a70649be23a776fa7c426cb33c3413a5a`가 로컬 파일과 일치했다. 배포 메타데이터는 같은 폴더의 `source.json`에 있다.
+- 동봉 Python에서 FreeCAD와 Part를 불러온 무화면 실행이다. FreeCAD **26.3.0** 빌드 `bdfd04f951df2520c80ef7229a83e37b1d89d4a2`, OCCT **8.0.2**로 측정했다. 사용자 설정과 임시 경로는 작업 폴더로 분리했다. 시스템 Python을 변경하지 않았다. GUI 편집이나 독립 C++ 실행 파일을 시험한 것은 아니다.
+- [기존 조건](../../experiments/foundation01/protocol.md)의 SHA-256은 `271158f062516697524528ac180abe04664a59178be23d7168aee811c00579ef`다. 시작 전 `cad-preregister-20261214-203334.json`에 추가 조건과 함께 기록했다. 이하 자료 경로는 `runtime/foundations/01/` 기준이다.
+- [측정 코드](../../experiments/foundation01/cad_probe.py)는 결과 솔리드와 회전각만 받아 유효성과 월드 외곽을 검사하고 로컬 축에서 잰다. Z=1400 mm 평면의 벽 조각 수와 면적, Y=0·100·200 mm 세 선의 빈 구간을 확인하고 **그 구간에서 얻은 중심**에서 수직으로 다시 자른다. 허용오차는 길이 0.1 mm, 체적 0.000001 m³다. 절삭체 좌표나 식 결과를 개구부 실측값으로 쓰지 않았다.
 
-**실행 환경**. Windows의 등록 설치 목록과 일반 설치 위치에서 FreeCAD, Revit 및 독립 OCCT 도구를 찾지 못했다. [공식 FreeCAD 포터블](https://www.freecad.org/download/) 26.3 Windows x86-64는 361,281,290바이트다. 새 도구 설치 승인 전에는 다운로드·실행하지 않는다. Hyper-V 서비스는 실행 중이지만 기존 게스트 소켓은 WinError 10049로 응답하지 않았다. 비관리자 Get-VM 조회도 거부되어 실제 전원 상태는 미확인이다. 기존 VM의 설정·보안·운영 DB와 IFC는 변경하지 않았다. 이번에 실험용 IFC를 Windows에서 열지 않았다. 승인 전에는 호스트 실행으로 우회하지 않는다.
+### OCCT 기본 연산과 음성 대조
 
-**측정 계획**. 실제 결과 벽에서만 1400 mm 높이의 평면과 앞·중간·뒤쪽 선을 교차시킨다. 빈 구간이 목표 구간 하나인지, 커터가 양면을 가로지르는지, 개구부 중심의 수직 구간이 900~1900 mm인지 본다. 허용오차는 길이 0.1 mm, 체적 0.000001 m³다. 예상 제거량은 1 × 0.2 × 1 = 0.2 m³다. 10000 벽에서 x=3000의 잘못된 동일 체적 구멍, 한쪽이 막힌 구멍, 3000과 5000 두 구멍을 음성 대조로 둔다. 측정에는 커터의 입력 위치나 창 메시를 쓰지 않는다.
+`kernel.jsonl`의 10개 관찰 중 6개는 호출자가 위치까지 계산해 `Part.makeBox`와 `cut`에 건넸다. 길이 6→10→8 m에서 A 실측 중심은 3→3→3 m, B는 3→5→4 m다. 일곱 번째는 6 m 때 쓴 절삭체를 그대로 10 m 벽에 적용했다. 중심은 3 m였다. 이 호출에 중앙 유지 지시를 전달한 적이 없다.
 
-**도구별 구분**. [CAD 시험 코드](../../experiments/foundation01/cad_probe.py)는 FreeCAD Part를 통해 OCCT 연산을 먼저 부르고, 다음 프로세스에서 두 박스와 Part::Cut 문서를 생성한다. 10 m 원본을 닫고 다른 프로세스로 다시 열어 8 m로 편집한다. 식 삭제는 B의 별도 파일에서 한 뒤 수치만 저장하고 다시 연다. 일반 Part 솔리드 문서에는 건축 창 제품과 개구부 관계를 따로 만들지 않는다. 이 문서를 IFC로 내보내고 다시 읽는 시험은 수행하지 않았다.
+|10 m 벽에서 중앙 개구부를 요구한 반례|형상에서 측정한 결과|검출한 문제|
+|---|---|---|
+|위치 오류|중심 3 m, 관통, 0.20 m³ 제거|체적과 관통이 맞아도 위치 오류|
+|뒷면이 막힌 홈|두께 중앙의 빈 구간 4.5~5.5 m, 0.16 m³ 제거|뒷면과 수평 단면에서 관통 실패|
+|예전 구멍까지 남김|2.5~3.5 m와 4.5~5.5 m, 0.40 m³ 제거|두 구간 검출|
 
-[기존 IFC 경로 비교용 실행기](../../experiments/foundation01/run_vm.py)는 승인된 VM이 준비되면 별도 Phase 1 격리 검사 후 저수준 generate와 add_windows를 사용한다. 0°·90° 각각에서 A·B가 공유할 수 있는 최초 형상만 만들며 기본 개념 배치와 치수가 다르다. [독립 게스트 검사](../../experiments/foundation01/guest_read.py)는 원본 바이트를 다른 작업에서 다시 열고 벽의 실제 월드 메시, GUID, 두 관계와 치수를 확인한다. verify_import 검증 단계까지만 실행하도록 하고 프로젝트에 저장하지 않는다. T 도구에 대한 부가 대조는 첫 배치에서 **오른쪽 기둥 기준 −3 m**를 요청하고 다음 작업에서 오른쪽 기둥만 +4 m 이동하는 것이다. 저장된 관계가 살아 있으면 7 m, 당시 위치만 있으면 3 m로 갈린다. 첫 기둥 기준 고정 거리 시험은 오른쪽만 옮겼을 때 3 m가 남아도 추종과 우연한 정지를 구별하지 못해 이 대조를 따로 준비했다.
+### FreeCAD 원본 문서
 
-## 5. 재현과 다음 질문
+`cad-20261214-203335-024981/`의 `create.jsonl`과 `reopen.jsonl`은 서로 다른 프로세스에서 썼다. 벽 네 문서의 16단계 관찰과 식 삭제 사본의 4단계 관찰을 분리했다. 아래는 각 방향에서 관찰한 중심과 **실제 빈 구간**이다. 단위는 m다.
 
-실행한 비기하 시험은 아래와 같다. 각 경로는 프로젝트 루트 기준이다.
+|조작|A 0°|B 0°|A 90°|B 90°|
+|---|---|---|---|---|
+|6 m 생성|3 · 2.5~3.5|3 · 2.5~3.5|3 · 2.5~3.5|3 · 2.5~3.5|
+|10 m 편집|3 · 2.5~3.5|5 · 4.5~5.5|3 · 2.5~3.5|5 · 4.5~5.5|
+|10 m 재개방|3 · 2.5~3.5|5 · 4.5~5.5|3 · 2.5~3.5|5 · 4.5~5.5|
+|8 m 재편집|3 · 2.5~3.5|4 · 3.5~4.5|3 · 2.5~3.5|4 · 3.5~4.5|
+
+- 네 문서 모두 `Wall.Length`만 바꾸고 문서를 재계산했다. 90°에서는 길이 축이 월드 +Y이고 두께는 X −0.2~0 m였다. 높이 1.4 m에서 벽 조각 두 개, 세 선 모두 같은 1 m 구간 하나, 수직 0.9~1.9 m, 제거 체적 0.2 m³가 확인됐다. 옛 위치에 추가로 남은 개구부는 0개다. B를 10→8 m로 바꿀 때 기존 구간 4.5~5.5 m는 다시 벽이 됐다.
+- **식 삭제 대조**. 두 방향 모두 10 m 사본에서 식을 제거하면 절삭체의 모서리 4.5 m가 남았다. 저장·재개방 후 벽을 12 m로 늘려도 실측은 4.5~5.5 m, 중심 5 m였다. 새 중앙은 6 m다. 같은 문서에서 다른 구속이 중앙을 계속 유지해 주는 현상은 없었다.
+- [원본 내부 검사](../../experiments/foundation01/audit_native.py)로 본시험 16개와 별도 대조 6개 FCStd의 압축 무결성, 해시, `Document.xml` 및 저장된 `.Shape.brp` 항목을 확인했다. 별도 사본의 시작 파일 2개는 원본과 바이트가 같다. `checks/native.json`에 기록했다. 10 m의 B에는 `.Placement.Base.x` 식과 계산된 `Px=4500`, `Result.Base=Wall`·`Result.Tool=Cutter`, 결과 형상이 함께 남았다. 식 삭제 사본은 같은 Px를 갖지만 식이 비었다. 이 자료만으로 재개방 바로 그 순간의 식 재평가 순서까지 관찰할 수는 없다.
+- A의 3 m는 **고정된 로컬 시작점 0**을 전제한다. A의 절삭체는 벽 길이를 참조하지 않는다. 벽만 별도로 평행 이동할 때의 자동 추종은 이 시험이 입증하지 않는다. 두 방향 모두 실제 창 본체를 넣지 않은 Part 차집합이다.
+
+### 저장된 형상의 추가 검산
+
+기존 `getGlobalPlacement()` 호출에서 FreeCAD 26.3의 폐기 예정 경고가 나왔다. 이 예에는 App::Link가 없지만 회전 적용을 따로 검산했다. [새 조회 함수로 하는 재측정](../../experiments/foundation01/world_section.py)에서 벽 FCStd 12개를 열고 `getGlobalPlacementOf`로 부모 배치까지 적용했다. 역회전 없이 월드 Z=1400 mm에서 잘라 두 벽 조각의 X 또는 Y 끝을 읽었다. 모두 앞선 결과와 0.1 mm 이내로 일치했다. 90° B의 8 m 파일에서 월드 Y=3500~4500 mm가 비어 있었다. 결과는 `world-20261214-203907-818272/sections.json`에 있다. 재검산 전후의 파일 해시도 일치했다. 같은 OCCT를 사용한 다른 측정 절차다.
+
+## 5. 두 기둥과 표지판
+
+기본 대조에서 첫 축은 0 m로 두고 둘째 축을 6→10→재개방 10→8 m로 바꿨다. 실제 표지판 중심은 A 3→3→3→3 m, B 3→5→5→4 m였다. 이때 A의 정지는 첫 축을 참조하지 않아도 나올 수 있다.
+
+[추가 대조 규약](../../experiments/foundation01/supplement.md)에 따라 [별도 사본](../../experiments/foundation01/sign_control.py)을 만들었다. **표지판의 좌표와 식에는 쓰지 않았다.** 각 기둥의 모서리 X와 폭의 절반으로 축 p, q를 얻는다. 표지판 모서리 식은 A에서 p + 3000 − 300, B에서 (p + q)/2 − 300이다. 300은 표지판 자체 폭의 절반이고 계산 단위는 mm다. 아래 관찰은 각 실체의 X 최솟값·최댓값과 그 평균이다.
+
+|기둥 축 실측 (m)|변경한 항목|A 양 끝 → 중심 (m)|B 양 끝 → 중심 (m)|저장 후 다시 읽은 중심 A / B (m)|
+|---|---|---|---|---|
+|0 · 8|최초 사본 열기|2.7~3.3 → 3|3.7~4.3 → 4|3 / 4|
+|1 · 8|첫 기둥만 +1|3.7~4.3 → 4|4.2~4.8 → 4.5|4 / 4.5|
+|1 · 9|둘째 기둥만 +1|3.7~4.3 → 4|4.7~5.3 → 5|4 / 5|
+
+첫 변화에서 A는 1 m, B는 0.5 m 이동했다. 둘째 변화에서 A는 정지하고 B는 0.5 m 더 이동했다. 처음과 끝만 비교하면 두 방식 모두 1 m 이동한다. **중간 단계가 어느 기둥을 참조하는지 판별하는 데 결정적이다.** 두 기둥을 한 번의 동시 편집으로 움직이는 경우는 별도로 실행하지 않았다.
+
+`sign-control-20261214-203412-977523/results.json`의 10행에서 표지판 600×40×200 mm, Y −20~20, Z 1800~2000 mm, 기둥 치수, 유효한 단일 솔리드, 체적, 회전, 참조 대상, 식과 시작 사본 해시를 확인했다. 첫 시도에서는 FreeCAD 초기화 뒤 스크립트 전역의 json 이름을 찾지 못해 측정 전 중단됐다. 모듈을 분리한 두 번째 시도에서는 위치 판정은 맞았으나 `OutList`에 기둥마다 이름이 두 번 나와 참조 목록 비교가 실패했다. 원시 참조 목록의 보존과 고유한 대상 집합을 나누어 다시 검사했다. 첫 두 폴더(203342, 203359)도 로컬에 남겼다. 예상 위치, 형상 조건과 허용오차는 바꾸지 않았다.
+
+## 6. IFC와 Revit의 검증 상태
+
+**이번 실행에서는 IFC 형상을 측정하지 못했다.** 기존 Hyper-V의 vmms·vmcompute 서비스는 실행 중이었다. 일반 권한의 Get-VM 조회가 거부됐고 Windows가 관리자 실행 요청에 취소를 반환했다. VM 전원 상태와 현재 NIC 수는 확인하지 못했다. [기존 검사](../../backend/code_agent.py#L53-L72)는 구성된 ID와 개발 SSH 회수 기록을 검사한 뒤 소켓의 WinError 10049에서 중단됐다. 서비스 상태만으로 게스트의 가동 또는 격리를 판정하지 않았다. `vm-20261214-203736-582106/blocked.json`의 단계는 `preflight`이고 `study_ifc_submitted=false`다.
+
+|확인 대상|근거와 한계|
+|---|---|
+|벽·개구부·창|기존 작성 코드에서 IfcRelVoidsElement와 IfcRelFillsElement를 생성하는 것을 확인했다. 이번 합성 IFC의 실제 GUID·두 관계·치수·단면은 미검증이다.|
+|IFC 재읽기|[실행기](../../experiments/foundation01/run_vm.py)와 [독립 검사](../../experiments/foundation01/guest_read.py)는 0°·90° 각각의 6 m 합성 IFC를 별도 작업에서 다시 읽도록 구성했다. 창의 속성 폭·높이를 실체와 분리하고 벽 수직 단면을 검사하도록 보강했다. 격리 증명 단계에 도달하지 않아 실제 실행하지 않았다.|
+|공간 도구의 기억|오른쪽 기둥에서 −3 m로 한 번 배치한 뒤 다른 작업에서 오른쪽 기둥만 +4 m 이동할 때 관계가 이어지면 표지판 7 m, 당시 좌표가 유지되면 3 m로 예상했다. 미측정이다. 이는 추가 A·B 대조와 다른 진단이다.|
+|형식 간 교환과 재편집|FCStd에서 창 의미를 갖춘 IFC로 내보내고 재가져오는 과정, IFC에 저장한 규칙으로 벽 길이를 바꾸는 과정은 미검증이다. 기존 직접 편집 명령은 벽 길이 변경을 지원하지 않는다.|
+|Revit|실행 환경을 확인하지 못했다. 잠금·EQ·호스팅만 둔 경우 모두 문서 근거까지다.|
+
+VM 보안 설정을 바꾸거나 호스트에서 IFC를 열지 않았다. 이전 연구 결과를 이번 실행에 포함하지 않았다.
+
+## 7. 무엇이 저장되고 누가 다시 계산하는가
+
+|구분|이번에 구별할 수 있었던 것|
+|---|---|
+|1. 프로그램이 저장한 원본 입력|벽·절삭체·두 기둥·표지판의 각 치수와 배치, 장면의 로컬 축, 관계식이 읽는 속성 경로, 차집합의 두 입력이다. 기둥 축은 각 기둥의 모서리와 폭으로 복원한다.|
+|2. 입력에서 계산되는 값|길이축, 기준점, 중심, 폭의 양 끝, 배치 원점, 절삭체의 위치, 갱신된 입체다. 계산한 숫자와 형상도 파일에 함께 남을 수 있다.|
+|3. 기하학 엔진|OCCT가 입체를 생성하고 두 모양의 차집합과 평면·선 교차를 계산한다. 시험 코드는 그 단면과 체적을 해석한다. 기본 차집합 호출에는 설계 의도가 들어 있지 않았다.|
+|4. CAD 문서|FreeCAD가 속성 간 참조를 보관하고 식과 영향을 받는 객체를 재계산한다. 이번 코드가 길이 또는 기둥 배치를 변경한 후 `recompute()`를 호출했다. 모델이 새 좌표를 공급하는 단계는 없었다.|
+|5. 설계자의 선택|무엇이 기준물인지, 어느 끝을 고정할지, 중심·면·모서리 중 어디까지 잴지, 부호·단위·고정 거리·등거리 중 무엇을 의도했는지 정해야 한다. 기준이 사라지거나 폭이 맞지 않을 때의 처리도 결정해야 한다.|
+|6. FreeCAD 원본에 유지된 정보|저장된 식·숫자·객체 링크·입체를 직접 대조했다. 재개방 뒤 기준 입력 하나를 바꿔 관계의 작동까지 확인했다. 일반 Part 상자에 벽·창이라는 IFC 역할이 저절로 붙지는 않는다.|
+|7. IFC에서 구별할 정보|현재 객체와 개구부의 연결, 위치를 산출할 편집 규칙, 그 규칙을 재실행할 수 있는 가져오기 기능은 각각 확인해야 한다. 이번 확인 범위는 6절과 같다.|
+|8. 객체에 공통인 연산|참조 대상을 찾고, 치수와 배치로 기준점을 구하고, 고정 거리 또는 중점을 적용하고, 중심을 모서리로 변환하고, 의존 대상을 갱신하고, 결과에서 다시 잰다. 벽과 표지판에서 모두 관찰했다.|
+
+### 공통 연산의 성립 조건과 경계
+
+직선의 두 기준점을 P, Q라 하고 그 축의 정방향을 u라 두면 고정 거리는 P + d·u, 중점은 (P + Q)/2다. 같은 축에서 기준점 이동량이 Δp, Δq일 때 A의 중심 변화는 Δp, B는 (Δp + Δq)/2다. 이번 표지판의 두 단계에서 관찰한 변화량과 일치한다. 벽은 시작점을 고정했으므로 Δp=0인 특수한 경우다. 벽에서는 오른쪽 기준이 길이에서 계산되고, 표지판에서는 독립된 두 객체에서 나온다.
+
+- **참조와 축**　대상의 식별과 역할이 유지되고 좌표계와 단위가 일치해야 한다. 길이가 0이거나 두 기둥의 순서가 뒤집히면 방향 정의가 필요하다. 기둥의 폭 절반으로 축을 얻는 방식은 현재의 대칭 단면과 정렬된 로컬 축에 한정된다.
+- **중점과 폭**　중점과 양 끝 등거리는 같은 직선 위로 제한할 때 일치한다. 평면에서 등거리만 지정하면 수직이등분선 위 여러 점이 가능하다. 중심에서 폭의 절반을 빼는 방식도 원점이 폭 방향 모서리에 있는 물체에서만 그대로 맞는다. 기둥 축과 마주 보는 두 면의 중앙도 구분해야 한다.
+- **변경 전파와 검산**　변경된 기준을 읽는 종속값을 먼저 다시 구하고 영향을 받는 실체를 갱신한다. 벽은 절삭 전 입체에서 다시 빼고 잔류 구멍·관통·높이를 검사한다. 표지판은 배치만 갱신하고 좌우 끝과 보존 치수를 검사한다. 두 대상에 공통인 부분은 상대 위치 계산과 갱신 순서다. 절삭, 창 채움, 지지 방식은 역할에 따라 달라진다.
+
+**남기는 가설 하나**　첫 기둥의 폭만 바꾸되 축 위치를 고정하면, 축을 참조한 표지판의 중심은 그대로이고 기둥 안쪽 면을 참조한 표지판은 달라질 수 있다. 이 가설은 실행하지 않았다.
+
+## 8. 재현과 검토 자료
+
+프로젝트 루트의 PowerShell에서 다음 순서로 재현한다. 현재 실행의 파일명은 4~6절을 따른다. 새 실행은 별도 시각 폴더를 만든다. `$cad`는 run_cad가 출력한 경로, `$sign`은 sign_control의 새 결과 폴더로 지정한다.
 
 ~~~powershell
-.\.venv\Scripts\python.exe -B -m experiments.foundation01.relations
-.\.venv\Scripts\python.exe -B -m experiments.foundation01.check_contract
-.\.venv\Scripts\python.exe -B -m unittest -v tests.test_code_agent tests.test_agent_diagnostics tests.test_sandbox_runner
+$py = '.\.venv\Scripts\python.exe'
+$fc = '.\.tools\FreeCAD-26.3\FreeCAD_26.3-Windows-x86_64\bin\python.exe'
+Get-FileHash .\.tools\FreeCAD-26.3\*.7z -Algorithm SHA256
+& $py -B -m experiments.foundation01.relations
+& $py -B -m experiments.foundation01.check_contract
+& $py -B -m experiments.foundation01.run_cad $fc
+# 위 실행에서 출력된 폴더를 $cad로 지정한 다음 진행한다.
+& $fc -I -B experiments/foundation01/world_section.py $cad
+& $fc -I -B experiments/foundation01/sign_control.py $cad
+# 위 실행에서 출력된 폴더를 $sign으로 지정한다.
+& $py -B -m experiments.foundation01.audit_native $cad $sign
+& $py -B -m unittest tests.test_code_agent tests.test_agent_diagnostics tests.test_sandbox_runner
 .\.tools\node-v22.21.1-win-x64\node.exe experiments/foundation01/print_check.mjs
 ~~~
 
-선별 백엔드 시험 14개가 통과했고, 프런트엔드 TypeScript·Vite 빌드를 별도 출력 폴더에서 확인했다. 모의 전송 검사를 실제 VM 성공으로 세지 않았다. 전체 IFC 회귀는 미실행이다. 브라우저 두 폭에서 비교 화면 다섯 단계씩을 점검했고, 외부 요청과 스크립트 오류는 없었다. PDF는 한 장으로 렌더링해 확인했다. 입력 계약과 시험·빌드 기록은 `runtime/foundations/01/checks/`, 인쇄본은 `runtime/foundations/01/output/pdf/01_wall_window.pdf`에 있다.
+연구 VM의 ID·어댑터 0개와 가동 상태를 확인한 환경에서만 `& $py -B -m experiments.foundation01.run_vm`을 실행한다. 실행기가 사전 검사, 실제 Phase 1 격리 회귀와 작업별 증명 검사를 수행한다.
 
-CAD·VM 시험 코드는 구문을 검토했다. 향후 승인된 환경에서만 [run_cad.py](../../experiments/foundation01/run_cad.py)에 해당 포터블의 `bin\python.exe` 경로를 전달한다. 게스트 사전 검사가 통과하면 `python -B -m experiments.foundation01.run_vm`으로 별도 실행한다. 둘 다 작업별 새 폴더를 만든다. 실행 전에 관찰 규약과 도구 버전을 기록하고 실패한 경우 그 원인을 보존한다.
+수식 시험과 기존 입력 계약 검사, 선별 백엔드 14건, 별도 출력 디렉터리의 TypeScript·Vite 빌드가 통과했다. 브라우저에서 폭 390·1050 px에 각각 8개 상태를 확인했다. 외부 요청과 스크립트 오류는 없었다. `output/pdf/01_wall_window.pdf`를 한 장으로 렌더링해 확인했다. 전체 IFC 백엔드 회귀는 VM 미준비로 미실행이다.
 
-**다음에 검증할 가설 하나.** 기둥의 간격을 고정한 채 두 기둥을 같은 방향으로 1 m씩 옮기면 올바르게 참조된 A·B 표지판은 모두 1 m 따라간다. 이 시험은 한쪽 기준도 실제로 참조하는지, 아니면 고정된 월드 좌표만 기억하는지 구별한다.
-
-이번 연산 목록은 직선 벽과 선형 간격에서 얻은 잠정 후보이다. 곡면, 공간 분할·연결, 구조 안전과 시공성은 검증하지 않았다. LLM을 연결할 때는 원문 의도 선택, 도구 호출, 독립 기하 실측, 재개방 후 편집 성공을 각각 기록한다. 이번 연구에서 LLM 설계나 운영 적용은 하지 않았다.
+형상 원본, 실행 로그와 로컬 검토 자료는 Git에서 제외한다. 이번 연구의 범위는 선형 관계와 직육면체다. 곡면, 공간 분할·연결, 창틀 여유, 구조 안전과 시공성은 미검증이다. 기존 작업실, 운영 DB·IFC·Revision을 변경하지 않았고 신규 Agent 개발·모델 비교·다음 연구를 진행하지 않았다.

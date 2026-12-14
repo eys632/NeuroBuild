@@ -25,57 +25,76 @@ th{background:#eaf1f3;font-weight:bold}td:first-child{font-weight:700}
 footer{border-top:1px solid #cadae1;margin-top:16px;padding-top:9px}a{color:#104e67}
 @media screen and (max-width:700px){main{padding:17px 13px;margin:0}h1{font-size:25px}figure{padding:10px 5px}td,th{font-size:12px;padding:6px 3px;word-break:normal}button{padding:4px 8px;font-size:13px}nav{gap:6px}.read{font-size:13px}#series tr>*:first-child{width:15%}#ops{table-layout:fixed}#ops tr>*:first-child{width:15%}#ops tr>*:last-child{width:15%}}
 @page{size:A4 portrait;margin:12mm 13mm}
-@media print{html,body,main{margin:0;padding:0;background:#fff}body{font-size:10pt;line-height:1.48;print-color-adjust:exact;-webkit-print-color-adjust:exact}nav{display:none}header{padding-bottom:8px}h1{font-size:20pt;margin:11px 0 4px}h2{font-size:12pt;margin:13px 0 5px}figure{padding:10px 14px}th,td{padding:5px 6px;font-size:9pt}.note{font-size:9.5pt;margin-top:10px;padding:10px}footer,small{font-size:8.5pt}footer{margin-top:12px}p{margin-bottom:10px}}
+@media print{html,body,main{margin:0;padding:0;background:#fff}body{font-size:10pt;line-height:1.48;print-color-adjust:exact;-webkit-print-color-adjust:exact}nav{display:none}header{padding-bottom:8px}h1{font-size:20pt;margin:11px 0 4px}h2{font-size:11.5pt;margin:10px 0 4px}figure{padding:10px 14px}th,td{padding:4px 6px;font-size:9pt}.note{font-size:9.5pt;margin-top:10px;padding:10px}footer,small{font-size:8.5pt}footer{margin-top:12px}p{margin-bottom:10px}}
 </style></head><body><main>
 <header><span>NEUROBUILD &nbsp; / &nbsp; 기초 연구 01</span><span>설계 의도와 재편집 &nbsp; · &nbsp; 2026.12.14</span></header>
 <h1>같은 위치의 두 창은 왜 다르게 움직일까?</h1>
-<p>벽 길이 6 m에서 두 창의 중심은 모두 3 m다. A에는 시작점과 고정 거리 3 m를, B에는 양 끝과 등거리라는 관계를 저장한다. 길이를 바꿀 때마다 벽의 방향을 따라 중심과 개구부 양 끝을 다시 구한다.</p>
+<p>6 m 벽에서 두 개구부의 중심은 모두 3 m다. A는 시작점에서 3 m, B는 두 끝의 중앙을 유지한다. 벽 길이만 바꿨다. 10 m에서 저장한 뒤 새 프로세스로 문서를 열어 8 m로 줄였다.</p>
 <nav aria-label="변경 단계">
-<button data-i="0">① 생성 6 m</button><button data-i="1">② 연장 10 m</button><button data-i="2">③ 다시 열기</button><button data-i="3">④ 단축 8 m</button><button data-i="4">식 삭제 대조 12 m</button></nav>
+<button data-i="0">① 생성 6 m</button><button data-i="1">② 연장 10 m</button><button data-i="2">③ 다시 열기</button><button data-i="3">④ 단축 8 m</button><button data-i="4">식 삭제 대조 12 m</button>
+<button data-i="5">기둥 0 · 8 m</button><button data-i="6">기둥 1 · 8 m</button><button data-i="7">기둥 1 · 9 m</button></nav>
 <figure>
-<div class="bar"><span id="label"></span><small>설계 예상도 · CAD 실측 아님 · 단위 m</small></div>
+<div class="bar"><span id="label"></span><small>FreeCAD 26.3 실측 재구성 · 단위 m</small></div>
 <svg viewBox="0 0 820 198" role="img" aria-label="같은 축척의 벽 두 개에 고정 거리와 중앙 배치를 비교한 그림" id="graphic"></svg>
 <div class="read" aria-live="polite"><span class="a" id="a"></span><span class="b" id="b"></span></div>
 </figure>
-<h2>길이 하나만 바꾼다 <small> &nbsp;중심과 개구부 구간의 사전 예상값 (m)</small></h2>
+<h2>단면에서 잰 중심과 구간 <small> &nbsp;0°와 90°에서 벽을 따라 잰 거리 (m)</small></h2>
 <table id="series"><thead><tr><th>관계</th><th>생성 6 m</th><th>연장 10 m</th><th>재개방 10 m</th><th>단축 8 m</th></tr></thead>
 <tbody><tr><td class="a">A 고정</td><td>3 · 2.5~3.5</td><td>3 · 2.5~3.5</td><td>3 · 2.5~3.5</td><td>3 · 2.5~3.5</td></tr>
 <tr><td class="b">B 중앙</td><td>3 · 2.5~3.5</td><td>5 · 4.5~5.5</td><td>5 · 4.5~5.5</td><td>4 · 3.5~4.5</td></tr></tbody></table>
+<h2>기둥만 옮기면 표지판은 어디로 갈까? <small> &nbsp;별도 사본에서 실체의 양 끝을 측정 (m)</small></h2>
+<table id="control"><thead><tr><th>기둥 축</th><th>0 · 8</th><th>1 · 8</th><th>1 · 9</th></tr></thead>
+<tbody><tr><td class="a">A 첫 기둥 + 3</td><td>3 · 2.7~3.3</td><td>4 · 3.7~4.3</td><td>4 · 3.7~4.3</td></tr>
+<tr><td class="b">B 두 축의 중앙</td><td>4 · 3.7~4.3</td><td>4.5 · 4.2~4.8</td><td>5 · 4.7~5.3</td></tr></tbody></table>
 <h2>재편집을 위해 남길 정보와 연산</h2>
 <table id="ops"><thead><tr><th>연산</th><th>저장할 정보</th><th>다시 구할 값</th><th>기존 도구의 역할</th><th>NeuroBuild 과제</th><th>근거</th></tr></thead>
 <tbody>
 <tr><td>기준</td><td>벽 ID, 시작점과 끝점의 역할</td><td>길이와 단위 방향</td><td>CAD 배치와 변환</td><td>회전 후에도 시작점 식별</td><td>설계 가설</td></tr>
-<tr><td>위치</td><td>고정 거리 또는 중앙 규칙, 폭</td><td>중심 c와 왼쪽 끝 c − 폭/2</td><td>FreeCAD 속성식, Revit 치수 구속</td><td>관계와 참조 필드 저장</td><td>소스·문서</td></tr>
-<tr><td>절삭</td><td>벽과 절삭체, 높이와 하단</td><td>새 벽과 절삭체의 차집합</td><td>OCCT 입체 연산</td><td>옛 구멍 제거와 관통 검증</td><td>소스·문서</td></tr>
+<tr><td>위치</td><td>고정 거리 또는 중앙 규칙, 폭</td><td>중심 c와 왼쪽 끝 c − 폭/2</td><td>FreeCAD 속성식</td><td>관계와 참조 필드 저장</td><td>형상 실측</td></tr>
+<tr><td>절삭</td><td>벽과 절삭체, 높이와 하단</td><td>새 벽과 절삭체의 차집합</td><td>OCCT 입체 연산</td><td>옛 구멍 제거와 관통 검증</td><td>형상 실측</td></tr>
 <tr><td>의미</td><td>벽·개구부·창의 식별자</td><td>창과 구멍의 배치</td><td>IFC의 개구부 및 채움 관계</td><td>의도와 현재 배치 구분</td><td>코드·규격</td></tr>
-<tr><td>재편집</td><td>원본, 의존 관계와 단위</td><td>영향받는 값과 형상</td><td>FreeCAD 문서 재계산</td><td>재개방, 재실측과 변경 이력</td><td>직접 편집 미지원</td></tr>
+<tr><td>재편집</td><td>원본, 의존 관계와 단위</td><td>영향받는 값과 형상</td><td>FreeCAD 문서 재계산</td><td>재개방, 재실측과 변경 이력</td><td>FCStd 확인</td></tr>
 </tbody></table>
-<div class="note"><b>관찰 범위</b>　<span id="observed">별도 1차원 수식 시험에서 창과 두 기둥 사이 표지판 모두 위 표와 일치했다. B의 식을 5 m로 고정하고 12 m로 늘리면 중심은 5 m에 남았다. CAD·IFC 실측은 미확인이다.</span><br>
-<b>다음 가설</b>　두 기둥의 간격을 유지한 채 함께 옮기면, 올바르게 참조한 표지판은 두 규칙 모두 같은 양만큼 따라간다.</div>
-<footer><span>폭 1 m · 하단 0.9 m · 높이 1.4 m에서 단면 확인 · 예상 제거량 0.2 m³</span><span>기초 연구 01 &nbsp; / &nbsp; 1</span></footer>
+<div class="note"><b>식 삭제 대조</b>　10 m에서 B의 식을 지우고 재개방한 뒤 12 m로 늘리자 중심은 5 m에 머물렀다. 새 중앙은 6 m다.<br>
+<b>적용 범위</b>　직선 축과 직육면체에서 확인했다. NeuroBuild의 기존 직접 편집은 벽 길이 변경을 지원하지 않는다.</div>
+<footer><span>폭 1 m · 하단 0.9 m · 높이 1.4 m에서 단면 확인 · 실측 제거량 0.2 m³</span><span>기초 연구 01 &nbsp; / &nbsp; 1</span></footer>
 </main>
 <script>
 const el=id=>document.getElementById(id);
 const buttons=[...document.querySelectorAll("button")];
+function showSign(i) {
+ const [left,right,a,b]=[[0,8,3,4],[1,8,4,4.5],[1,9,4,5]][i-5];
+ const at=x=>172+65*x;
+ el("label").textContent="표지판 · 기둥 축 "+left+" m, "+right+" m";
+ el("graphic").setAttribute("aria-label","두 기둥을 기준으로 잰 표지판의 중심을 비교한 그림");
+ el("graphic").innerHTML=[a,b].map((c,n)=>{
+  const y=48+n*88,color=n?"#ac460d":"#065d83";
+  el(n?"b":"a").textContent=(n?"B":"A")+"　중심 "+c+" m　양 끝 "+(c-.3)+"~"+(c+.3)+" m";
+  const columns=[left,right].map(t=>`<rect x="${at(t)-6.5}" y="${y-23}" width="13" height="46" fill="#55717e"/><text x="${at(t)}" y="${y+42}" font-size="16" text-anchor="middle">${t}</text>`).join("");
+  return `<g fill="${color}" font-weight="bold" font-size="18"><text x="4" y="${y+6}">${n?"B   두 축의 중앙":"A   첫 축 + 3 m"}</text><path d="M${at(0)} ${y} h585" stroke="#98aeba" stroke-dasharray="4 4"/>${columns}<rect x="${at(c)-19.5}" y="${y-9}" width="39" height="18" fill="${color}"/><text x="${at(c)}" y="${y-17}" text-anchor="middle">${c} m</text></g>`;
+ }).join("");
+}
 function view(i){
- const len=[6,10,10,8,12][i], middle=i===4?5:len/2;
+ buttons.forEach((b,n)=>b.setAttribute("aria-pressed",String(n===i)));
+ if(i>=5)return showSign(i);
+ el("graphic").setAttribute("aria-label","벽과 개구부의 실측 비교");
+ const len=[6,10,10,8,12][i], middle=[3,5,5,4,5][i];
  el("label").textContent=["생성","끝점만 연장","저장 후 다시 열기","다시 끝점만 단축","10 m에서 B의 식 삭제 후 연장"][i]+" · 벽 길이 "+len+" m";
- const start=155,s=52,last=start+s*len;
- const rows=[[3,"#065d83","A   고정 거리"],[middle,"#ac460d",i===4?"B   숫자만 유지":"B   양쪽 등거리"]];
+ const start=155,s=52;
+ const rows=[i===4?[5,"#065d83","B   삭제 전"]:[3,"#065d83","A   고정 거리"],[middle,"#ac460d",i===4?"B   숫자만 유지":"B   양쪽 등거리"]];
  let graphic="";
  rows.forEach(([c,color,name],r)=>{
-  const x=start+s*c,y=33+88*r;
+  const x=start+s*c,y=33+88*r,L=i===4&&!r?10:len,last=start+s*L;
   graphic+='<g fill="'+color+'" font-weight="bold" font-size="19"><text x="4" y="'+(y+34)+'">'+name+'</text>'+
-  '<rect x="'+start+'" y="'+y+'" width="'+(s*len)+'" height="52" fill="#d2e1e6" stroke="#8099a4"/>'+
+  '<rect x="'+start+'" y="'+y+'" width="'+(s*L)+'" height="52" fill="#d2e1e6" stroke="#8099a4"/>'+
   '<rect x="'+(x-s/2)+'" y="'+y+'" width="'+s+'" height="52" fill="white" stroke="'+color+'" stroke-width="2"/>'+
   '<path d="M'+x+' '+(y-6)+'v64" stroke="'+color+'" stroke-width="2" stroke-dasharray="5,4"/>'+
   '<text x="'+x+'" y="'+(y-11)+'" text-anchor="middle">'+c+' m</text><text x="'+start+'" y="'+(y+73)+'" text-anchor="middle" font-size="16" fill="#40566a">0</text>'+
-  '<text x="'+last+'" y="'+(y+73)+'" text-anchor="middle" font-size="16" fill="#40566a">'+len+'</text></g>';
+  '<text x="'+last+'" y="'+(y+73)+'" text-anchor="middle" font-size="16" fill="#40566a">'+L+'</text></g>';
   if(i===4 && r===1) graphic+='<path d="M467 115v65" stroke="#345" stroke-dasharray="3,3"/><text x="480" y="151" font-size="18">중앙 6 m</text>';
-  el(r?"b":"a").textContent=(r?"B":"A")+"　중심 "+c+" m　구간 "+(c-.5)+"~"+(c+.5)+" m";
+  el(r?"b":"a").textContent=(i===4?(r?"삭제 후":"삭제 전"):(r?"B":"A"))+"　중심 "+c+" m　구간 "+(c-.5)+"~"+(c+.5)+" m";
  });
  el("graphic").innerHTML=graphic;
- buttons.forEach((b,n)=>b.setAttribute("aria-pressed",String(n===i)));
 }
 buttons.forEach((b,i)=>b.onclick=()=>view(i));view(1);
 </script></body></html>

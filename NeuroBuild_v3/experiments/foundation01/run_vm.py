@@ -67,10 +67,18 @@ def run():
     # The inherited research imports set agent.DATA. Override before the first write.
     agent.DATA=folder
     assert agent.DATA.is_relative_to(lab)
-    save(folder/"preflight.json",preflight())
-    isolate()
     ready=agent.check_isolation
-    ready()
+    stage="preflight"
+    try:
+        save(folder/"preflight.json",preflight())
+        stage="isolate"
+        isolate()
+        stage="check_isolation"
+        ready()
+    except Exception as exc:
+        save(folder/"blocked.json",dict(stage=stage,error=str(exc),
+             timestamp=dt.datetime.now().astimezone().isoformat(),study_ifc_submitted=False))
+        raise
     lib=(root/"backend/ifc.py").read_text("utf8")
     probes=(here/"guest_read.py").read_text("utf8")
     save(folder/"plan.json",dict(unit="m",schema="IFC4",docs=["Wall_0","Wall_90","Sign"],
