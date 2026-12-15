@@ -1,0 +1,44 @@
+/* Local additions to the study 9 measurement viewer. */
+:root {--navy:#142c3b; --paper:#f3f5f7; --rail:clamp(274px,22vw,328px)}
+.series {letter-spacing:.04em}
+#table-legend {display:flex; gap:10px; text-align:left; font-size:12px}
+#table-legend span {flex:1; border-left:2px solid; padding-left:8px}
+#all-pass {color:var(--live)}
+#all-miss {color:var(--bad)}
+.cases th:last-child,.cases td:last-child {width:70px}
+.cellsign {width:auto; font:600 11px/1.4 inherit; font-size:11px; font-family:inherit; padding:2px 6px}
+#requests mark {background:#ffebbf; color:#73490a; border-radius:4px; padding:1px 2px; font-weight:650}
+#admission {display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 11px; font-size:12px; margin-top:7px; color:var(--sub)}
+#admission b {color:#935908}
+#admission span {font-weight:600; color:var(--ink)}
+#admission small {font-size:12px}
+.phase-track {display:flex; align-items:center; gap:4px; overflow-x:auto; padding:8px 17px 10px; border-top:1px solid var(--rule); scrollbar-width:thin}
+.phase-track button {font-size:11px; min-height:28px; padding:4px 9px; flex:1; border:1px solid transparent}
+.phase-track button[aria-pressed=true] {color:white; background:var(--navy)}
+.phase-track button:hover {border-color:currentColor}
+.phase-track button.boundary {margin-left:9px}
+.score-primary {font-size:16px}
+.score-primary b {font-size:16px}
+.score-table th:first-child,.score-table td:first-child {text-align:left}
+#totals h3 {margin:18px 0 7px; font-size:14px}
+.invars .change {font-weight:600}
+#requests details {margin:0}
+#finding strong {font-weight:700}
+.canvas-wrap {background:radial-gradient(#b4c4d264 .9px,transparent 1px) 50% 50%/20px 20px,linear-gradient(155deg,#f8fafc,#edf2f5)}
+#step {max-width:100%}
+@media(max-width:720px) {
+  .phase-track {padding:7px 11px}
+  .phase-track button {padding-inline:7px}
+  .views {flex-wrap:wrap}
+  .steps {flex-wrap:wrap}
+  #step {width:auto}
+  .stepper button {padding-inline:11px}
+  .timeline {font-size:11px}
+  #about {font-size:0}
+  #about::before {content:"도움말"; font-size:12px}
+}
+@media(max-width:420px) {
+  .brand {font-size:0; gap:0}
+  .mast {padding-inline:10px}
+  #scores {margin-left:auto}
+}
