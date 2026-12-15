@@ -85,6 +85,8 @@ def halt(proc, owner, fd, timeout):
 
 
 class Run:
+    watch_class = device.Watch
+
     def __init__(self, cfg, kind, action, fd, stop, cleanup):
         self.cfg, self.kind, self.action, self.fd = cfg, kind, action, fd
         self.stop, self.cleanup = stop, cleanup
@@ -122,7 +124,7 @@ class Run:
 
     def begin(self):
         self.inv = device.Inventory()
-        self.watch = device.Watch(self.inv, self.uid, self.out)
+        self.watch = self.watch_class(self.inv, self.uid, self.out)
         self.res["index"] = self.watch.index
         self.details["initial"] = self.watch.initial
         require(self.cfg["peer_uuid"] in self.watch.initial, "identity_lost")

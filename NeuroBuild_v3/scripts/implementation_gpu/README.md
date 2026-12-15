@@ -4,6 +4,7 @@
 
 같은 시각에 두 연구의 합성 작업을 맞춰야 하는 별도 점검에만 예약 기능을 사용한다. 이 경로는 연구 9·10의 실행기, 모델 입력, 실험 시드, 측정 기준 및 제품 서버에 연결되지 않는다. 처리시간·처리량을 비교하는 시험과 기존 단독 시험은 각 시험의 단독 조건을 따른다.
 
+- [모델 사전 적재와 자식 신원 검증 3회 결과](../../docs/implementation_gpu_preload.md)
 - [네 조합의 병행 대조 결과](../../docs/implementation_gpu_pair_final.md)
 - [실제 점검 결과와 한계](../../docs/implementation_gpu.md)
 - [연구 10 첫 중단과 재개 조건](../../docs/gpu_monitor_incident.md)
