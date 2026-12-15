@@ -1,0 +1,12 @@
+{
+  "gpu_uuid": "GPU-<assigned-physical-uuid>",
+  "peer_uuid": "GPU-<peer-physical-uuid>",
+  "endpoint": "http://127.0.0.1:11506",
+  "tools": "runtime/foundations/09/tools/ollama",
+  "models": "runtime/foundations/09/models",
+  "version": "0.40.21",
+  "model": "qwen3.5:27b",
+  "digest": "64ae5b1d651fb2709d5928ccb8dcfb4bb2cc9c2c8001ac34497e36a6cf905b59",
+  "ollama_sha256": "<verified-ollama-binary-sha256>",
+  "runner_sha256": "<verified-llama-server-sha256>"
+}
