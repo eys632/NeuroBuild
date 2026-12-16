@@ -81,3 +81,13 @@ class Ledger(unittest.TestCase):
 
     def test_saved_before_stop(self):
         self.exercise('after')
+
+    def test_study_root_and_inspection(self):
+        import run11
+        import sys
+        from unittest.mock import patch
+        with patch.object(sys, 'argv', ['run11.py', 'inspect']), patch.object(run11, 'inspect', return_value={}) as check:
+            run11.main()
+            check.assert_called_once_with()
+        with self.assertRaises(ValueError):
+            lane.directory(paths11.LAB)

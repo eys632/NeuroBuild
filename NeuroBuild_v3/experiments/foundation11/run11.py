@@ -41,7 +41,7 @@ def environment():
 
 
 def sources(commit):
-    require(git('rev-parse', commit+'^').decode().strip() == BASE, 'base revision')
+    require(git('merge-base', commit, BASE).decode().strip() == BASE, 'base revision')
     tree = git('diff', '--name-only', BASE, commit).decode().splitlines()
     require(tree and all(p.startswith('NeuroBuild_v3/experiments/foundation11/') for p in tree),
             'nonstudy changes')
@@ -196,7 +196,8 @@ def main():
     parser.add_argument('--seal')
     parser.add_argument('--execute', action='store_true')
     args = parser.parse_args()
-    directory(LAB)
+    import local
+    local.safe(LAB, True, True)
     directory(RUN)
     with exclusive(RUN):
         if args.action == 'start':
