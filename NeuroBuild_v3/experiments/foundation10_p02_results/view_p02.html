@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@CSP@@'; style-src 'unsafe-inline'; base-uri 'none'; connect-src 'none'; form-action 'none'">
+<title>위치 계산과 설계 편집 · NeuroBuild 기초 연구 10</title>
+<style>@@CSS@@</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+      <path d="M15 1 28 8 28 22 15 29 2 22 2 8Z M2 8 15 15 28 8 M15 15V29 M8.5 25.5V11.5L21.5 4.5 M21.5 25.5V11.5L8.5 4.5"/>
+    </svg>
+    <strong>NeuroBuild</strong>
+    <span>기초 연구 10</span>
+  </div>
+  <div class="head-summary">
+    <span>두 의도 동시 성공</span>
+    <div>직접 <b id="directTotal"></b></div>
+    <div>연산 <b id="opTotal"></b></div>
+    <strong id="delta"></strong>
+  </div>
+  <div class="group">
+    <button id="probes">계산 진단 12쌍</button>
+    <button id="help">판정과 조작법</button>
+  </div>
+</header>
+<noscript>로컬 문서의 형상과 측정 자료를 표시하려면 브라우저에서 JavaScript를 허용하세요.</noscript>
+<div class="layout">
+  <aside>
+    <div class="filters">
+      <div class="line"><h2>설계 목록</h2><small id="count"></small></div>
+      <div id="outcomes" role="group" aria-label="두 방식의 최종 성공 여부"></div>
+      <div class="filters-row">
+        <select id="family" aria-label="설계 종류"></select>
+        <select id="seed" aria-label="반복 시드"></select>
+      </div>
+      <div class="list-head"><span>설계 · 의도</span><span>시드</span><span>직접</span><span>연산</span></div>
+    </div>
+    <div id="catalog" aria-label="비교할 원요청 선택"></div>
+    <div class="rail-bottom">
+      <span>✓ 최종 성공</span><span>× 실패</span><button id="clear">필터 초기화</button>
+    </div>
+  </aside>
+  <main>
+    <div id="active">
+      <section class="intro">
+        <div class="line">
+          <div class="subject">
+            <h1 id="subject"></h1>
+            <span class="badge" id="outcome"></span>
+          </div>
+          <div class="nav">
+            <button id="prev" aria-label="이전 원요청">‹</button>
+            <small id="at"></small>
+            <button id="next" aria-label="다음 원요청">›</button>
+          </div>
+        </div>
+        <div id="brief"></div>
+        <details id="request"><summary>자연어 요청 원문</summary><div id="original"></div></details>
+      </section>
+      <section class="workbench">
+        <div class="line menu">
+          <div class="group">
+            <div class="segment" id="modes" role="group" aria-label="비교 방식"></div>
+            <select id="arm" aria-label="비교 조건">
+              <option value="direct">직접 작성</option>
+              <option value="operator">연산 제공</option>
+            </select>
+          </div>
+          <button id="failure">첫 실패로 이동</button>
+        </div>
+        <div id="steps" aria-label="편집 상태별 판정"></div>
+        <div class="line knobs">
+          <div class="group" id="pose" aria-label="공통 시점">
+            <button data-angle="iso">입체</button>
+            <button data-angle="front">정면</button>
+            <button data-angle="side">측면</button>
+            <button data-angle="plan">평면</button>
+            <i></i>
+            <button id="zoomOut" aria-label="축소">−</button>
+            <button id="zoom" title="시점 초기화">100%</button>
+            <button id="zoomIn" aria-label="확대">+</button>
+          </div>
+          <label id="wireLabel"><input id="wire" type="checkbox">기대 형상 윤곽</label>
+        </div>
+        <div class="duo" id="drawings" aria-live="polite"></div>
+        <div class="line hint">
+          <span>같은 축척 · 드래그 회전 · 휠 확대 · Shift와 드래그로 이동</span>
+          <span>길이 mm · 체적 mm³</span>
+        </div>
+      </section>
+      <section class="section">
+        <div class="line"><h2>판정 근거</h2><small>현재 상태와 최초 실패</small></div>
+        <div class="duo" id="reasons"></div>
+      </section>
+      <section class="section">
+        <div class="line"><h2>설계 관계와 계산식</h2><small>선택 상태의 명령과 수치</small></div>
+        <div class="duo" id="logic"></div>
+      </section>
+      <section class="section">
+        <div class="line"><h2>독립 실측</h2><small>저장한 입체를 별도 프로세스에서 재개방</small></div>
+        <div class="duo" id="measures"></div>
+      </section>
+      <section class="section">
+        <div class="line"><h2>편집 기록</h2><small>단계를 누르면 해당 시점으로 이동합니다.</small></div>
+        <div id="history"></div>
+      </section>
+      <footer>비공개 검토 자료 · 자연어 설계 72건 · 계산 진단은 별도 집계 · 이 파일은 서버 연결 없이 열립니다.</footer>
+    </div>
+    <div id="empty" hidden><h2>현재 조건에 해당하는 설계가 없습니다.</h2><button id="again">전체 설계 보기</button></div>
+  </main>
+</div>
+<dialog id="probe">
+  <div class="line"><h2>계산 진단 · 12쌍</h2><form method="dialog"><button>닫기</button></form></div>
+  <p>같은 축과 정렬 관계가 주어진 수치 문제입니다. 자연어 설계와 분리해 집계합니다. 입체는 만들지 않습니다.</p>
+  <div id="numericTotals"></div>
+  <div class="line probe-chooser">
+    <select id="task" aria-label="계산 진단 종류와 시드"></select>
+    <span id="probeOutcome"></span>
+  </div>
+  <p id="given"></p>
+  <div id="equations" class="duo"></div>
+  <div id="coordinates"></div>
+  <p class="note">시작 좌표와 오차의 단위는 mm입니다. —는 산출하거나 판별할 수 없는 값입니다. 연산 제공군은 좌표와 관계 전사가 모두 맞아야 통과합니다.</p>
+  <div id="explanation"></div>
+</dialog>
+<dialog id="info">
+  <div class="line"><h2>판정과 조작법</h2><form method="dialog"><button>닫기</button></form></div>
+  <p>같은 설계와 시드의 두 의도 a와 b가 모두 전체 과정을 통과할 때 동시 성공입니다. 설계 6종을 시드 3개로 반복해 각 방식에 18쌍을 배정했습니다.</p>
+  <div id="totals"></div>
+  <p>목록의 회복은 연산 제공군만 성공, 손실은 직접 작성군만 성공한 원요청입니다. 두 방식의 차이에는 선택 가능한 연산과 추가 설명이 함께 들어갑니다. 원문에 place 글자가 있어도 파싱에 실패하면 정식 선택 판정은 불명으로 유지합니다.</p>
+  <p>각 단계의 왼쪽·오른쪽 표시는 두 화면의 판정입니다. ✓는 통과, ×는 실패, —는 미도달입니다. 무효 입력은 명시적 거부와 보존에 성공해야 통과합니다.</p>
+  <p>테두리와 면은 실제 저장 BREP에서 읽습니다. 기준 윤곽을 켜면 주황 점선으로 기대 형상의 모서리를 겹칩니다. 거부된 입력과 형상이 없는 상태에는 대체 입체를 그리지 않습니다. 보호 입체 u는 제외합니다.</p>
+  <p>두 창은 같은 카메라를 사용합니다. 마우스 드래그 또는 방향키로 회전하고, Shift와 드래그로 이동합니다. 휠 또는 +와 −로 확대·축소합니다. Home 또는 배율 버튼으로 시점을 되돌립니다.</p>
+  <p>표시값은 반올림합니다. 오차는 실측값에서 기대값을 뺀 값입니다. 길이 0.05 mm, 각도 0.01°, 체적 상대 0.01%, 관통부 잔류 0.01 mm 등 원래 판정을 따릅니다. 대표 위치만 맞아도 다른 조건에서 탈락할 수 있습니다.</p>
+  <p>유효한 대안 표현도 독립 측정 조건을 모두 만족하면 통과합니다. 정적 연결은 연산이 최종 출력으로 이어지는 참조 경로를 뜻합니다. 실제로 입체를 얼마나 바꾸었는지까지 증명하지 않습니다.</p>
+</dialog>
+<script id="review" type="application/json">@@DATA@@</script>
+<script>@@SCRIPT@@</script>
+</body>
+</html>
