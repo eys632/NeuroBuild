@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@HASH@@'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>NeuroBuild · 연구 13 · 내부 면과 위치 관계</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f8;color:#172e42;font:15px/1.55 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+main{max-width:1380px;margin:auto;padding:26px 30px 22px}
+section,article,aside,.card{min-width:0;background:#fff;border:1px solid #d8e1e9;border-radius:14px;padding:18px}
+header,.line,nav,.tools,.legend,.row{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+header,.line{justify-content:space-between}header{gap:14px}
+h1,h2,h3,p,pre{margin:0}
+h1{font-size:clamp(22px,3vw,30px);letter-spacing:-.045em}h2{font-size:18px;letter-spacing:-.02em}h3{font-size:14px}
+.kicker{font-size:12px;letter-spacing:.08em;font-weight:750;color:#4f657a}
+.sub,.note,label,footer,.legend,.muted{color:#51677d;font-size:13px}
+#delta{font-size:22px;letter-spacing:-.02em;color:#15435a;margin-left:6px}
+.armset{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:17px}
+button,select{font:inherit;font-size:14px;color:#1d3a50;background:white;border:1px solid #bacbd9;border-radius:8px;cursor:pointer;padding:8px 11px;max-width:100%}
+button:hover,select:hover{border-color:#047878}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #e49926;outline-offset:3px}
+button[aria-pressed=true]{background:#173950;color:white;border-color:#173950}
+.card{padding:12px 15px;text-align:left;font-size:14px}
+.card b{font-size:20px;line-height:1.3;letter-spacing:-.02em}
+.card span{display:block}.card .line{display:flex}
+.card strong{font-size:15px}.card small{display:block;margin-top:6px;font-size:13px}
+.track{background:#dfe7ed;margin:10px 0 5px;border-radius:5px;overflow:hidden}
+.fill{height:5px;background:#077c70}
+.card[aria-pressed=true] .track{background:#34566f}.card[aria-pressed=true] .fill{background:#74e4cc}
+section,article,aside,.grid,details{margin-top:14px}.grid article,.grid aside{margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(300px,1fr);gap:14px;align-items:start}
+nav{gap:12px}nav label{display:flex;align-items:center;gap:6px;max-width:100%}
+#family{max-width:min(340px,65vw)}.tools{gap:6px}.right{margin-left:auto}
+.sep{border-top:1px solid #e3e9ef;padding-top:13px;margin-top:13px}
+#question{font-size:18px;line-height:1.62;letter-spacing:-.02em;font-weight:650;white-space:pre-wrap;margin:6px 0}
+#otherText{font-size:14px}.note{margin-top:7px}
+#status,.tag,.good,.bad{font-weight:700}
+.good{color:#00675c}.bad{color:#a13c1c}
+.tag{font-size:12px;border-radius:7px;padding:3px 8px;background:#e8f4f3;color:#055d54}
+.tag.bad{background:#fff0e6;color:#9a3e14}.tag.neutral,.neutral{color:#51677d;background:#eef2f6}
+.notice{padding:11px 15px;background:#fff5dc;border:1px solid #ead8ac;color:#654611;border-radius:10px;font-size:14px;margin-top:12px}
+#missing{background:#eff3f7;border-color:#cfdbe5;color:#344f66}
+.scroll{overflow:auto}.legend{gap:14px;margin-top:8px}
+.expected{color:#006b63}.actual{color:#994513}
+#diagram{display:block;width:100%;min-width:620px;height:auto;line-height:1.2}
+.graph{margin-top:9px;border-radius:9px;background:#f7f9fb;border:1px solid #e4ebf1}
+.units{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:12px}
+.units div{padding:7px 9px;border:1px solid #e1e8ee;background:#fafbfc;border-radius:8px;font-size:13px}
+.units div.changed{background:#fff5db;border-color:#eed189;color:#673b0b}
+.units b,.units span{display:block}.units b{font-size:15px}
+table{width:100%;font-size:13px;border-collapse:collapse;white-space:nowrap;text-align:right;margin-top:9px}
+th,td{padding:8px 7px;border-bottom:1px solid #e0e8ee}
+th{background:#f3f6f8;color:#465e72}th:first-child,td:first-child{text-align:left}
+tr.current{background:#e5f0f5}
+tbody button{padding:4px 8px;font-size:13px}
+pre{margin:7px 0;padding:12px 13px;font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;background:#f1f5f8;border-radius:9px}
+#raw{background:#182e42;color:#f4faff}
+#body{background:#eef6ee;color:#214d39}
+aside p{font-size:14px;margin-top:6px}
+#stateStrip{display:grid;grid-template-columns:repeat(17,minmax(33px,1fr));gap:5px;margin-top:12px}
+#stateStrip button{padding:5px 0;text-align:center;font-size:13px}
+#stateStrip button span{display:block;font-weight:700}
+#stateStrip button[aria-pressed=false].good{border-color:#b8dad3;background:#f2faf8}
+#stateStrip button[aria-pressed=false].bad{border-color:#eccbbf;background:#fff5f0}
+summary{cursor:pointer;font-size:14px;font-weight:650}
+footer{margin:18px 0}.actions{margin-top:8px}
+[hidden]{display:none!important}
+@media(max-width:1040px){main{padding:16px}.grid{grid-template-columns:minmax(0,1fr)}.card{padding:10px}.card b{font-size:18px}.armset{gap:8px}}
+@media(max-width:760px){main{padding:11px}.armset{grid-template-columns:repeat(2,minmax(0,1fr))}section,article,aside{padding:12px}.right{margin-left:0}.units{grid-template-columns:repeat(3,minmax(0,1fr))}#stateStrip{grid-template-columns:repeat(9,minmax(0,1fr))}.card strong{font-size:14px}#question{font-size:16px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><p class="kicker">NEUROBUILD　/　기초 연구 13　/　비공개</p><h1>어느 면을 기준으로 놓았을까?</h1></div>
+<div><label>판정 <select id="mode"><option value="official">원응답 · 부분 집계</option><option value="quoted">따옴표 보완 · 별도 진단</option></select></label>
+<p class="note">공통 11쌍 동시 성공률 D − A <b id="delta"></b></p></div>
+</header>
+<p class="notice"><strong>감시 중단 · 95건의 부분 관측</strong>　시드 101의 96건 중 95건을 수신했습니다. 8번 D군 의도 b와 시드 202·303 전부를 합한 193건은 전송하지 않았습니다. 군별 공식 주 지표(/36쌍)는 산출할 수 없습니다. D − A와 회복·손실 탐색은 네 군의 두 의도가 모두 있는 11쌍에 한정합니다.</p>
+<div class="armset" id="arms" role="group" aria-label="실험군"></div>
+<p class="note" id="modeNote"></p>
+<section aria-label="요청과 편집 선택">
+<nav>
+<label>설계 쌍 <select id="family"></select></label>
+<label>시드 <select id="seed"></select></label>
+<label>의도 <select id="intent"><option value="a">a</option><option value="b">b</option></select></label>
+<div class="tools right"><button id="other">짝 요청 보기</button><button id="gain">D 회복 찾기</button><button id="loss">D 손실 찾기</button></div>
+</nav>
+<div class="line sep">
+<p class="kicker" id="requestLabel"></p><span id="pair" class="tag"></span>
+</div>
+<p id="question"></p><p id="otherText" class="muted"></p>
+</section>
+<div class="grid">
+<article>
+<div class="line"><h2 id="axis"></h2><span id="single" class="tag"></span></div>
+<div class="tools actions">
+<button id="start">최초</button><button id="distinguish">구별 편집</button>
+<label>상태 <select id="edit"></select></label>
+</div>
+<div class="units" id="inputs"></div>
+<p class="note" id="gap"></p>
+<div class="legend"><strong class="expected">● 요청한 두 점</strong><strong id="modelLegend" class="actual">◆ 모델이 고른 두 점</strong><span>┃ 내부 면</span><span>┊ 세계 원점</span></div>
+<div class="scroll graph">
+<svg id="diagram" viewBox="0 0 790 315" role="img" aria-label="공통 전역 좌표의 기준 단면과 기대 및 제출 단면"></svg>
+</div>
+<p class="note">단면의 두 색은 내부 면에서 만나는 구간을 뜻합니다. 화살표는 선택한 기준점에서 대상점까지의 방향입니다. 단위는 mm입니다.</p>
+<div class="scroll"><table>
+<thead><tr><th>관계</th><th>기준점</th><th>거리</th><th>대상점</th><th>작은 끝</th><th>큰 끝</th></tr></thead>
+<tbody id="bounds"></tbody></table></div>
+<p id="difference" class="note"></p>
+<p id="separation" class="note"></p>
+</article>
+<aside>
+<div class="line"><h2>선택한 위치 관계</h2><span id="currentArm" class="kicker"></span></div>
+<h3 class="expected sep">요청한 두 점</h3>
+<p id="expected"></p>
+<p id="missing" class="notice" hidden><strong>미전송 · 제출 없음</strong><br>예상 위치만 표시합니다. 이 의도와 해당 군의 쌍 판정은 집계에서 제외합니다.</p>
+<div id="response">
+<h3 class="actual sep">모델이 고른 두 점</h3>
+<p id="actual"></p><p class="note" id="formula"></p>
+<div class="line sep"><h3>모델 원응답</h3><span id="patch" class="sub"></span></div>
+<pre id="raw" dir="ltr"></pre>
+<div id="amended" hidden><h3>보완 진단에 쓴 본문</h3><pre id="body" dir="ltr"></pre></div>
+</div>
+<h3 class="sep">장면과 내부 면</h3>
+<p id="description"></p><p id="frame"></p><p id="target"></p><p id="direction" class="note"></p>
+</aside>
+</div>
+<section>
+<div class="line"><h2>편집과 복귀 17상태</h2><strong id="status" aria-live="polite"></strong></div>
+<p class="note" id="reason"></p>
+<div id="stateStrip" role="group" aria-label="상태 선택"></div>
+<details><summary>전체 편집의 위치와 오차</summary>
+<div class="scroll"><table>
+<thead><tr><th>상태</th><th>기준점</th><th>거리</th><th>기대 구간</th><th>계산 구간</th><th>작은 끝 오차</th><th>큰 끝 오차</th><th>판정</th></tr></thead>
+<tbody id="states"></tbody></table></div>
+<p class="note">오차는 제출값에서 기대값을 뺀 수치입니다. 양 끝 각각 절대오차 10⁻⁹ mm 이내가 통과 기준입니다. 표시값만 반올림합니다.</p>
+</details>
+</section>
+<footer>비공개 오프라인 검토용 · 저장 응답 95건 · 연구자가 제공한 부재와 내부 면을 한 축에 투영한 단면입니다. 실제 CAD 형상이나 IFC는 생성하지 않았습니다.</footer>
+</main>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const d=JSON.parse($("data").textContent), order=d.order, arms="ABCD";
+const families=Object.keys(d.scenes).sort((a,b)=>Number(a)-Number(b));
+const seeds=[...new Set(d.rows.map(row=>String(row.seed)))].sort();
+const inventory={A:"바깥 끝과 중심",B:"기준 내부 면 추가",C:"대상 내부 면 추가",D:"양쪽 내부 면 추가"};
+const face={"world.zero":"세계 원점","frame.min":"작은 끝","frame.center":"중심","frame.max":"큰 끝","frame.joint":"내부 면",min:"작은 끝",center:"중심",max:"큰 끝",joint:"내부 면"};
+const dimensions={S:"기준 시작",L:"기준 길이",U:"기준 내부",K:"대상 길이",V:"대상 내부"};
+const simple=(tag,txt="",cl="")=>{const el=document.createElement(tag);el.textContent=txt;el.className=cl;return el};
+const put=(id,text)=>{$(id).textContent=text};
+const option=(id,value,label)=>{const el=simple("option",label);el.value=value;$(id).append(el)};
+const press=(el,on)=>el.setAttribute("aria-pressed",String(on));
+const tone=ok=>ok==null?"neutral":ok?"good":"bad";
+function badge(id,txt,ok){put(id,txt);$(id).className="tag "+tone(ok)}
+function num(n){
+ if(!Number.isFinite(n))return "—";
+ if(n===0)return "0";
+ if(Math.abs(n)<1e-5)return n.toExponential(3);
+ return String(Number(n.toFixed(8)));
+}
+const signed=n=>n>0?"+"+num(n):num(n);
+const interval=cell=>cell.lo==null?"계산 불가":"["+num(cell.lo)+", "+num(cell.hi)+"]";
+const difference=(a,b)=>a==null?"—":signed(a-b);
+const label=grade=>!grade?"미전송":grade.final?"전체 통과":!grade.format_ok?"형식 실패":!grade.available?"계산 불가":"위치 실패";
+const point=(name,lo,x)=>({min:lo,center:lo+x.K/2,max:lo+x.K,joint:lo+x.V})[name];
+const anchor=(name,x)=>({"world.zero":0,"frame.min":x.S,"frame.center":x.S+x.L/2,"frame.max":x.S+x.L,"frame.joint":x.S+x.U})[name];
+const rows=new Map(d.rows.map(r=>[[r.family,r.seed,r.intent,r.arm].join("/"),r]));
+const get=(f,s,i,a)=>rows.get([f,s,i,a].join("/"));
+const complete=(f,s)=>[...arms].every(a=>get(f,s,"a",a)&&get(f,s,"b",a));
+const pair=(f,s,a,m)=>get(f,s,"a",a)[m].final&&get(f,s,"b",a)[m].final;
+const opposite=i=>i==="a"?"b":"a";
+function tableRow(id,values,cls=""){
+ const tr=simple("tr","",cls);
+ for(const value of values){
+  const td=simple("td");
+  if(value instanceof Node)td.append(value);else td.textContent=value;
+  tr.append(td);
+ }
+ $(id).append(tr);
+}
+let arm="A";
+for(const a of arms){
+ const card=simple("button","","card");
+ card.id="arm"+a;
+ const line=simple("span","","line");
+ line.append(simple("strong",a+" · "+inventory[a]));
+ const count=simple("b"),track=simple("span","","track"),fill=simple("span","","fill"),note=simple("small");
+ count.id="pairs"+a;fill.id="fill"+a;note.id="final"+a;
+ const matched=simple("small");matched.id="matched"+a;
+ line.append(count);track.append(fill);card.append(line,track,note,matched);
+ card.onclick=()=>{arm=a;draw()};$("arms").append(card);
+}
+function scores(m){
+ const list=d.scores[m];
+ for(const a of arms){
+  const s=list[a];
+  press($("arm"+a),arm===a);
+  put("pairs"+a,s.pairs+"/"+s.pair_n+"쌍");
+  $("fill"+a).style.width=s.pairs/s.pair_n*100+"%";
+  put("final"+a,"두 의도 동시 "+(100*s.pairs/s.pair_n).toFixed(1)+"%　·　개별 "+s.final+"/"+s.n);
+  put("matched"+a,"네 군 공통 "+d.matched[m][a]+"/11쌍 성공");
+ }
+ const diff=d.matched[m].D-d.matched[m].A;
+ put("delta",(diff>0?"+":"")+(diff*100/11).toFixed(2)+"%p");
+ put("modeNote",(m==="official"?"수신한 원응답을 그대로 채점했습니다.":"거리식의 큰따옴표만 보완한 별도 진단입니다.")+" 군별 동시 성공률의 분모는 두 의도가 모두 수신된 쌍입니다.");
+}
+function diffKeys(now,start){return Object.keys(dimensions).filter(k=>now[k]!==start[k])}
+function distinction(spec,t){
+ if(order.includes(spec.edit))return spec.edit;
+ return order.find(k=>diffKeys(t[k].inputs,t.start.inputs).join("")===spec.edit);
+}
+function stageName(t,k){
+ const keys=diffKeys(t[k].inputs,t.start.inputs),n=order.indexOf(k)+1;
+ if(k==="start")return "01 최초";
+ return String(n).padStart(2,"0")+" "+(keys.length===0?"원상 복귀":keys.length===5?"전체 편집":keys.join("·")+" 편집");
+}
+function keysFor(f,s,i,a,m,k){
+ const scene=d.scenes[f],spec=d.specs[f],t=d.truth[f][i],submitted=get(f,s,i,a);
+ const grade=submitted?.[m],v=grade?.states[k],w=t[k],x=w.inputs,request=spec[i];
+ return {scene,spec,t,submitted,grade,v,w,x,request};
+}
+function diagram(x,w,v,request,axis){
+ const svg=$("diagram"),teal="#006d64",rust="#a34b15",navy="#1d4058",muted="#566e83";
+ const ready=v?.lo!=null,ref=anchor(request.base,x),aim=point(request.align,w.lo,x);
+ const xs=[0,x.S,x.S+x.L,ref,w.lo,w.hi];
+ if(ready)xs.push(v.base,v.lo,v.hi);
+ const low=Math.min(...xs),high=Math.max(...xs),span=high-low;
+ const left=134,right=748,px=z=>left+(right-left)*(z-low)/span;
+ svg.replaceChildren();
+ function shape(tag,attrs,txt){
+  const el=document.createElementNS(svg.namespaceURI,tag);
+  for(const [k,val] of Object.entries(attrs))el.setAttribute(k,val);
+  if(txt!==undefined)el.textContent=txt;
+  svg.append(el);return el;
+ }
+ const line=(x1,y1,x2,y2,stroke,width=1,dash="")=>shape("line",{x1,y1,x2,y2,stroke,"stroke-width":width,"stroke-dasharray":dash||"none"});
+ const text=(x,y,str,fill=navy,anchor="start",size=14,bold=500)=>shape("text",{x,y,fill,"font-size":size,"text-anchor":anchor,"font-weight":bold},str);
+ const rect=(a,b,y,fill)=>shape("rect",{x:px(a),width:px(b)-px(a),y:y-12,height:24,fill});
+ function band(name,a,j,b,y,c1,c2,c){
+  text(15,y+5,name,c,"start",15,700);
+  rect(a,j,y,c1);rect(j,b,y,c2);
+  shape("rect",{x:px(a),width:px(b)-px(a),y:y-12,height:24,fill:"none",stroke:c,"stroke-width":1.3});
+  line(px(j),y-17,px(j),y+17,c,2.6);
+  for(const z of [a,b])line(px(z),y-12,px(z),y+12,c,1.2);
+ }
+ function mark(a,y,c,circle){
+  const x=px(a);
+  if(circle)shape("circle",{cx:x,cy:y,r:5.5,fill:c,stroke:"white","stroke-width":1.5});
+  else shape("polygon",{points:[[x,y-7],[x+7,y],[x,y+7],[x-7,y]].map(p=>p.join(",")).join(" "),fill:c,stroke:"white","stroke-width":1.5});
+ }
+ function relation(a,b,dist,top,bottom,c,circle){
+  const from=px(a),to=px(b),y=bottom-39,sign=Math.sign(to-from);
+  line(from,top,from,y,c,1.4,"4 3");line(to,y,to,bottom,c,1.4,"4 3");
+  line(from,y,to,y,c,1.8);
+  if(Math.abs(to-from)>9){
+   for(const side of [-1,1])line(to-7*sign,y+side*4,to,y,c,1.8);
+  }
+  mark(a,top,c,circle);mark(b,bottom,c,circle);
+  text(15,y+4,signed(dist)+" mm",c,"start",13,650);
+ }
+ text(15,23,axis+"축  + →",navy,"start",14,700);
+ line(left,33,right,33,"#8497a8",1.2);
+ const step=10**Math.floor(Math.log10(span/4));
+ const tick=[step,2*step,5*step,10*step].find(n=>n>=span/6);
+ for(let z=Math.ceil(low/tick)*tick;z<=high;z+=tick){
+  line(px(z),28,px(z),291,z===0?"#6b7e90":"#e1e8ee",z===0?1.7:1,z===0?"4 4":"");
+  text(px(z),20,num(z),z===0?navy:muted,"middle",12,z===0?800:500);
+ }
+ band("기준 구조",x.S,x.S+x.U,x.S+x.L,73,"#adbfce","#d9e3ec",navy);
+ band("기대 대상",w.lo,w.lo+x.V,w.hi,168,"#87d1c2","#cbeae2",teal);
+ if(ready){
+  band("제출 대상",v.lo,v.lo+x.V,v.hi,263,"#ebaf7d","#f7d9bd",rust);
+  relation(v.base,point(v.align,v.lo,x),v.offset,80,263,rust,false);
+ }else if(!v){
+  text(15,268,"미전송",muted,"start",15,700);
+  text(left,268,"제출 단면 없음",muted);
+ }else{
+  text(15,268,"제출 대상",rust,"start",15,700);
+  text(left,268,"계산할 수 없어 단면을 표시하지 않았습니다.",muted);
+ }
+ relation(ref,aim,request.offset,66,168,teal,true);
+ text(15,302,"원점 0",muted,"start",12);
+ text(px(0),302,"↑",navy,"middle",15);
+ svg.setAttribute("aria-label",axis+"축 기준 구조 ["+num(x.S)+", "+num(x.S+x.L)+"] · 기대 "+interval(w)+(v?" · 제출 "+interval(v):" · 미전송"));
+}
+function describe(b,a){
+ return (b==="world.zero"?face[b]:"기준 "+face[b])+" → 대상 "+face[a]+"  ("+b+" → "+a+")";
+}
+function showEdit(k){$("edit").value=k;draw()}
+function draw(){
+ const f=$("family").value,i=$("intent").value,s=$("seed").value,m=$("mode").value,k=$("edit").value;
+ const {scene,spec,t,submitted,grade,v,w,x,request}=keysFor(f,s,i,arm,m,k);
+ const j=opposite(i),other=get(f,s,j,arm)?.[m],special=distinction(spec,t);
+ const ready=v?.lo!=null,expr=grade?.expression;
+ scores(m);
+ put("requestLabel","설계 "+String(f).padStart(2,"0")+"　/　"+scene.name+"　/　의도 "+i);
+ const both=grade&&other?grade.final&&other.final:null;
+ badge("pair",(both==null?"쌍 미판정":both?"쌍 성공":"쌍 실패")+"　·　"+i+" "+label(grade)+"　·　"+j+" "+label(other),both);
+ put("question",scene[i]);put("otherText","짝 요청 "+j+"　"+scene[j]);
+ put("axis",scene.axis+"축 단면 · "+stageName(t,k));
+ badge("single",!v?"미전송 · 판정 없음":v.ok?"현재 상태 통과":ready?"현재 위치 실패":grade.format_ok?"현재 계산 불가":"형식 실패",v?.ok);
+ $("modelLegend").hidden=!ready;
+ $("response").hidden=!submitted;
+ $("missing").hidden=!!submitted;
+ put("distinguish","구별 편집 "+spec.edit);
+ press($("start"),k==="start");press($("distinguish"),k===special);
+ $("inputs").replaceChildren();
+ for(const name of Object.keys(dimensions)){
+  const init=t.start.inputs[name],changed=x[name]!==init;
+  const box=simple("div","",changed?"changed":"");
+  box.append(simple("span",name+" · "+dimensions[name]),simple("b",(changed?num(init)+" → ":"")+num(x[name])));
+  $("inputs").append(box);
+ }
+ const diff=w.lo-d.truth[f][j][k].lo;
+ put("gap","짝 요청과 비교한 기대 위치 차이 ("+i+" − "+j+")　"+signed(diff)+" mm");
+ diagram(x,w,v,request,scene.axis);
+ const base=anchor(request.base,x),target=point(request.align,w.lo,x);
+ $("bounds").replaceChildren();
+ tableRow("bounds",["기대",num(base),signed(request.offset),num(target),num(w.lo),num(w.hi)],"expected");
+ if(v)tableRow("bounds",["제출",num(v.base),signed(v.offset),ready?num(point(v.align,v.lo,x)):"—",num(v.lo),num(v.hi)],"actual");
+ put("difference",!v?"":ready?"양 끝 오차 (제출 − 기대)　작은 끝 "+difference(v.lo,w.lo)+" mm　·　큰 끝 "+difference(v.hi,w.hi)+" mm":"제출 위치 계산 불가　"+v.reason);
+ put("separation",ready?"요청한 두 점으로 측정한 제출 거리 "+signed(point(request.align,v.lo,x)-base)+" mm　·　요청 거리 "+signed(request.offset)+" mm":"");
+ put("currentArm",arm+"군　/　시드 "+s);
+ put("expected",describe(request.base,request.align)+"　"+signed(request.offset)+" mm");
+ const outside=d.rejected[submitted?.key];
+ const invalid=outside?"허용 목록 밖의 선택　"+outside.outside.join(" · ")+"　/　위치 계산 제외":grade?.reason;
+ put("actual",!grade?"":expr?describe(expr.base,expr.align)+(ready?"　"+signed(v.offset)+" mm":""):outside?describe(outside.base,outside.align):"선택값을 검증할 수 없습니다.");
+ put("formula",!grade?"":expr?"제출 거리식　"+String(expr.offset):invalid);
+ put("raw",submitted?.raw??"");
+ put("patch",!submitted?"":submitted.raw===submitted.body?"보완 변경 없음":"따옴표 보완 대상");
+ $("amended").hidden=!submitted||m!=="quoted";
+ put("body",submitted?.body??"");
+ put("description",scene.description);
+ put("frame","기준　"+scene.frame+"　·　내부 면　"+scene.frame_face);
+ put("target","대상　"+scene.target+"　·　내부 면　"+scene.target_face);
+ put("direction",scene.axis+"축　"+scene.direction);
+ put("status",!grade?"미전송 · 평가 제외":order.filter(id=>grade.states[id].ok).length+"/17　"+label(grade));
+ $("status").className=tone(grade?.final);
+ put("reason",!grade?"17상태 모두 기대 구간만 확인할 수 있습니다.":grade.final?"모든 편집과 복귀에서 두 끝의 위치가 허용오차 안에 있습니다.":"첫 실패　"+stageName(t,grade.first)+"　·　"+(grade.states[grade.first].lo==null?grade.reason:"양 끝 오차 "+difference(grade.states[grade.first].lo,t[grade.first].lo)+" / "+difference(grade.states[grade.first].hi,t[grade.first].hi)+" mm"));
+ $("stateStrip").replaceChildren();$("states").replaceChildren();
+ order.forEach((id,n)=>{
+  const cell=grade?.states[id],truth=t[id],status=!cell?"미전송":cell.ok?"통과":cell.lo!=null?"위치 실패":grade.format_ok?"계산 불가":"형식 실패";
+  const name=stageName(t,id)+(id===special?" · 구별":"");
+  const tile=simple("button",String(n+1),tone(cell?.ok));
+  tile.append(simple("span",!cell?"–":cell.ok?"✓":"×"));
+  tile.title=name+" · "+status;tile.setAttribute("aria-label",tile.title);
+  press(tile,id===k);
+  tile.onclick=()=>{showEdit(id);$("stateStrip").children[n].focus({preventScroll:true})};
+  $("stateStrip").append(tile);
+  const button=simple("button",name);
+  button.onclick=()=>showEdit(id);press(button,id===k);
+  if(!cell)tableRow("states",[button,"—","—",interval(truth),"—","—","—",status],id===k?"current":"");
+  else tableRow("states",[button,num(cell.base),signed(cell.offset),interval(truth),interval(cell),difference(cell.lo,truth.lo),difference(cell.hi,truth.hi),status],(id===k?"current ":"")+tone(cell.ok));
+ });
+}
+function selectFamily(stage="start"){
+ const f=$("family").value,t=d.truth[f].a,dist=distinction(d.specs[f],t);
+ $("edit").replaceChildren();
+ for(const k of order)option("edit",k,stageName(t,k)+(k===dist?" · 구별":""));
+ showEdit(stage);
+}
+function jump(gain){
+ const mode=$("mode").value,candidates=[];
+ for(const f of families)for(const s of seeds){
+  if(complete(f,s)&&pair(f,s,"D",mode)===gain&&pair(f,s,"A",mode)!==gain)candidates.push([f,s]);
+ }
+ if(!candidates.length){put("modeNote",gain?"현재 판정에서 D가 회복한 쌍은 없습니다.":"현재 판정에서 D가 잃은 쌍은 없습니다.");return}
+ const idx=candidates.findIndex(([f,s])=>f===$("family").value&&s===$("seed").value);
+ const [f,s]=candidates[(idx+1)%candidates.length],loser=gain?"A":"D";
+ const i=["a","b"].find(key=>!get(f,s,key,loser)[mode].final);
+ $("family").value=f;$("seed").value=s;$("intent").value=i;arm=loser;
+ selectFamily(get(f,s,i,loser)[mode].first);
+ put("modeNote",(gain?"A 실패 → D 성공":"A 성공 → D 실패")+"　·　해당 "+candidates.length+"쌍 중 "+((idx+1)%candidates.length+1)+"번째　·　실패 군의 첫 실패를 표시했습니다. 군을 바꿔 같은 상태를 확인하세요.");
+}
+for(const id of families)option("family",id,String(id).padStart(2,"0")+" · "+d.scenes[id].name);
+for(const seed of seeds)option("seed",seed,seed);
+$("family").onchange=()=>selectFamily();
+for(const id of ["seed","intent","mode","edit"])$(id).onchange=draw;
+$("other").onclick=()=>{$("intent").value=opposite($("intent").value);draw()};
+$("start").onclick=()=>showEdit("start");
+$("distinguish").onclick=()=>{const f=$("family").value;showEdit(distinction(d.specs[f],d.truth[f].a))};
+$("gain").onclick=()=>jump(true);$("loss").onclick=()=>jump(false);
+selectFamily();
+</script>
+</body>
+</html>
