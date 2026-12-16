@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@HASH@@'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>연구 12b · 위치 관계 검토</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#142c3c;font:15px/1.54 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+main{max-width:1240px;margin:auto;padding:25px}header,.line,.nav,nav,.tabs{display:flex;gap:9px;flex-wrap:wrap;align-items:center}header,.line{justify-content:space-between}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,3vw,32px);letter-spacing:-.045em}h2{font-size:18px}h3{font-size:14px;color:#415f73}small,.note,label{color:#4a6577;font-size:13px}
+header small{font-weight:700;letter-spacing:.07em}header span{color:#006c63;font-weight:700}
+section,article,details,.intro>div{min-width:0;border:1px solid #d4e0e5;background:white;border-radius:13px;padding:16px}
+section,.intro,details,.duo{margin-top:14px}.intro,.duo{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}.duo{grid-template-columns:1fr 1fr}
+.intro b{display:block;font-size:22px;letter-spacing:-.04em;margin:3px 0;color:#055d5d}.intro p{font-size:14px}
+button,select{font:inherit;font-size:14px;max-width:100%;border-radius:8px;background:white;color:#1c3b53;border:1px solid #becfd8;padding:7px 10px;cursor:pointer}
+button:hover,select:hover{border-color:#176c78}button[aria-pressed=true]{background:#153e5b;color:white}label select{margin-left:5px}
+nav,.tabs{margin-top:12px}.tabs{border-top:1px solid #dce5ea;padding-top:12px}#question{margin:10px 0 0;white-space:pre-line;font-size:14px}
+pre{white-space:pre-wrap;word-break:break-all;background:#f0f5f8;padding:12px;font:14px/1.45 ui-monospace,monospace;border-radius:9px;margin:9px 0}
+mark{background:#ffd276;color:#492600;border-radius:2px;font-weight:bold}#details{margin-top:12px}#selected{color:#076d63;font-weight:bold}
+#ruler{margin-top:12px;display:grid;gap:8px} .bar{display:grid;align-items:center;grid-template-columns:42px 1fr minmax(150px,auto);gap:9px;font-size:14px}.rail{background:#eaf0f2;height:16px;border-radius:5px}
+.fill{height:100%;border-radius:5px;background:#087f78}.actual{background:#6752a2}.bar strong{text-align:right}
+.scroll{overflow:auto}table{white-space:nowrap;border-collapse:collapse;width:100%;font-size:13px;margin-top:10px;text-align:right}th,td{padding:6px;border-bottom:1px solid #dce5ea}th{background:#eaf0f3}td:first-child,th:first-child{text-align:left}
+.ok{color:#03665e}.miss{color:#a43f24}.current{background:#e4f4ed}summary{cursor:pointer;font-weight:700}.note{margin-top:6px}footer{margin:20px 0;font-size:12px;color:#587082}
+@media(max-width:880px){.intro{grid-template-columns:1fr 1fr}.duo{grid-template-columns:1fr}main{padding:12px}.intro>div,article,section,details{padding:11px}.intro b{font-size:19px}.bar{grid-template-columns:36px 1fr}.bar strong{grid-column:2;text-align:left}.intro{gap:7px}}
+</style>
+<main>
+<header><div><small>NEUROBUILD　/　기초 연구 12b　/　비공개</small><h1>형식을 고치면 위치도 맞을까?</h1></div><span>저장 응답 재분석 · 공식 성적 유지</span></header>
+<div class="intro">
+<div><h3>C의 두 의도 18쌍</h3><b id="split"></b><p>동시 성공 · 형식 실패 · 계산 후 위치 실패 순서</p></div>
+<div><h3>C의 따옴표 보완</h3><b id="benefit"></b><p id="delta"></p></div>
+<div><h3>C의 기존 위치 오답</h3><b id="align"></b><p id="remain"></p></div>
+<div><h3>다음 검증 제안</h3><b>맞출 면과 방향</b><p>창 위 가림판의 아래 면을 창 상단보다 80 mm 위에 둔다. 모델은 두 면과 방향을 고르고 프로그램은 좌표를 계산한다.</p></div>
+</div>
+<section>
+<div class="line"><h2>제출별 대조</h2><div class="nav"><button id="prev">← 이전</button><button id="other">다른 의도</button><button id="next">다음 →</button></div></div>
+<nav><label>묶음<select id="filter"></select></label><label>제출<select id="case"></select></label><label>상태<select id="edit"></select></label></nav>
+<div id="tabs" class="tabs"></div>
+<p class="note">단일 변경은 정답을 알고 각각 대입한 진단이다. 여러 항목을 합쳐 고치지 않는다. 파란색 버튼이 현재 선택이다.</p>
+<p id="question"></p>
+</section>
+<div class="duo">
+<article><div class="line"><h2>원응답</h2><strong id="official"></strong></div><pre id="raw"></pre><div class="note" id="originalNote"></div></article>
+<article><div class="line"><h2>따옴표 보완 본문</h2><strong id="quoted"></strong></div><pre id="derived"></pre><div class="note" id="insertion"></div></article>
+</div>
+<section>
+<div class="line"><h2 id="selected"></h2><strong id="pass"></strong></div>
+<div id="details"></div><div id="ruler"></div><p class="note" id="err"></p><p class="note" id="point"></p>
+<div class="scroll"><table><thead><tr><th>상태</th><th>전역 기준</th><th>거리</th><th>정렬</th><th>크기</th><th>기대 구간</th><th>실제 구간</th><th>양 끝 오차</th><th>판정</th></tr></thead><tbody id="table"></tbody></table></div>
+<p class="note">단위 mm · 화면에서만 소수 여섯 자리까지 표시한다. 오차는 제출값에서 기대값을 뺀 값이다. 양 끝 각각 절대오차 10⁻⁹ 이하를 요구한다.</p>
+</section>
+<details><summary>군별 공식 판정과 보완 판정</summary><div class="scroll"><table><thead><tr><th>방식</th><th>형식 /36</th><th>계산 /36</th><th>최초</th><th>주 13</th><th>이동 4</th><th>전체 17</th><th>주 쌍 /18</th><th>전체 쌍 /18</th></tr></thead><tbody id="totals"></tbody></table></div></details>
+<details><summary>본문과 집계 지문</summary><pre id="hash"></pre></details>
+<footer>오프라인 전용 · 보관한 108개 제출만 사용 · 프로그램이 계산한 한 축의 구간을 비교한다. 실제 입체나 IFC를 평가하지 않았다.</footer>
+</main>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+"use strict";
+const by=id=>document.getElementById(id), put=(id,t)=>{by(id).textContent=t};
+const d=JSON.parse(by("data").textContent), items=d.items, s=d.summary;
+const names=["","차음판","통풍구","차양","배수로","T자 개구부","선반"];
+const labels=["최초","첫 변수 편집","두 변수 편집","첫 변수만 유지","복귀 1","둘째 변수 편집","역순 편집","둘째 변수만 유지","복귀 2","조합 1","조합 2","경계","인접",
+ "최초 S−17","최초 S+29","첫 편집 S−17","첫 편집 S+29"];
+const keys=Object.keys(items).sort((a,b)=>{let x=items[a].original,y=items[b].original;
+return x.arm.localeCompare(y.arm)||x.family-y.family||x.seed-y.seed||x.intent.localeCompare(y.intent)});
+const make=(tag,t,cls="")=>{const el=document.createElement(tag);el.textContent=t;el.className=cls;return el};
+const option=(id,k,v)=>{const el=make("option",v);el.value=k;by(id).append(el)};
+const title=k=>{const a=items[k].original;return a.arm+" · "+names[a.family]+" "+a.intent+" · "+a.seed};
+const num=x=>x==null?"—":String(+x.toFixed(6)), interval=v=>v.lo==null?"계산 불가":"["+num(v.lo)+", "+num(v.hi)+"]";
+const diff=(v,w)=>v.lo==null?"—":num(v.lo-w.lo)+" / "+num(v.hi-w.hi);
+const badge=v=>v.all17?"17상태 통과":v.available17?"위치 실패":v.format_ok===false?"형식 실패":"계산 불가";
+function tr(id,fields,cl=""){const row=make("tr","",cl);for(const f of fields)row.append(make("td",String(f)));by(id).append(row)}
+const oc=s.official.arms.C,qc=s.quoted.arms.C,alt=s.alternatives.original.C;
+put("split",[oc.pair_classes.pass,oc.pair_classes.format,oc.pair_classes.position].join(" · "));
+put("benefit","+"+(qc.all17-oc.all17)+"건 · +"+(qc.pairs17-oc.pairs17)+"쌍");
+put("delta","전 군에 적용한 뒤 쌍 성공률 C−A "+s.quoted.comparisons.final.pair.CA.pp.toFixed(2)+"%p");
+put("align","정렬 변경 "+alt.all17.by_kind.align+" / "+alt.n+"건");
+put("remain","기준점과 부호 대안까지 각각 적용해도 "+alt.all17.remaining.length+"건이 남았다.");
+for(const a of "ABC")for(const k of ["official","quoted"]){const v=s[k].arms[a];tr("totals",[a+(k==="official"?" 공식":" 보완"),v.format_ok,v.available17,v.initial,v.final,v.moved,v.all17,v.pairs,v.pairs17])}
+const filters=[["전체",()=>true],["따옴표 삽입",x=>x.patch.insertions.length>0],["보완 후 새 성공",x=>!x.original.all17&&x.quoted.all17],
+ ["C 기존 위치 오답",x=>x.source==="original"&&x.original.arm==="C"],["단일 변경 성공",x=>x.choices.some(v=>v.all17)],
+ ["단일 변경 후에도 실패",x=>x.choices.length&&!x.choices.some(v=>v.all17)],["보완 후 계산된 오답",x=>x.source==="new"]];
+filters.forEach(([label,p],i)=>option("filter",i,label+" ("+keys.filter(k=>p(items[k])).length+")"));
+d.order.forEach((id,i)=>option("edit",id,labels[i]));
+function bar(label,v,lo,hi,cls){
+ const rail=make("div","","rail"),row=make("div","","bar");
+ if(v.lo!=null){const fill=make("div","","fill "+cls);fill.style.marginLeft=100*(v.lo-lo)/(hi-lo)+"%";fill.style.width=100*(v.hi-v.lo)/(hi-lo)+"%";rail.append(fill)}
+ row.append(make("span",label),rail,make("strong",interval(v)));by("ruler").append(row)
+}
+let list=[],picked=0;
+function draw(){
+ const entry=items[by("case").value],a=entry.original,patch=entry.patch,tag=String(a.family)+a.intent;
+ const t=d.truth[a.family][a.intent],stage=by("edit").value;
+ const choices=[a,entry.quoted,...entry.choices],view=choices[picked];
+ const desc=["공식","따옴표 보완",...entry.choices.map(v=>(v.kind==="sign"?"거리 전체 부호 반전":(v.kind==="align"?"정렬 ":"기준 ")+v.value)+(v.unchanged?" · 무변화":"")+(v.all17?" ✓":""))];
+ by("tabs").replaceChildren();
+ desc.forEach((v,i)=>{const b=make("button",v);b.setAttribute("aria-pressed",String(i===picked));b.onclick=()=>{picked=i;draw()};by("tabs").append(b)});
+ put("question",d.public[tag].quote);put("raw",entry.raw);
+ put("official",badge(a));put("quoted",badge(entry.quoted));
+ put("originalNote",a.reason||"허용오차 안에서 모든 상태가 일치했다.");
+ const bytes=new TextEncoder().encode(patch.body),decoder=new TextDecoder();let from=0;
+ by("derived").replaceChildren();
+ for(const at of patch.inserted_at){by("derived").append(decoder.decode(bytes.slice(from,at)),make("mark",'"'));from=at+1}
+ by("derived").append(decoder.decode(bytes.slice(from)));
+ put("insertion",patch.insertions.length?"노란색은 삽입한 큰따옴표다. 원문 UTF-8 바이트 경계 (0부터) "+patch.insertions.join(", "):"변경 없음 · 원문 바이트 보존");
+ put("selected",desc[picked]+" · "+a.axis+"축 · "+labels[d.order.indexOf(stage)]);
+ const obs=view.states[stage],target=t[stage],count=(first,end)=>d.order.slice(first,end).filter(x=>view.states[x].ok).length;
+ put("pass","주 "+count(0,13)+"/13　이동 "+count(13,17)+"/4　"+badge(view));
+ put("details",Object.entries(target.inputs).map(([k,v])=>k+"="+num(v)).join("　")+"　|　기준 "+num(obs.base)+"　거리 "+num(obs.offset)+"　정렬 "+(obs.align||"—")+"　크기 "+num(obs.size));
+ const lo=Math.min(target.lo,obs.lo??target.lo),hi=Math.max(target.hi,obs.hi??target.hi);
+ by("ruler").replaceChildren();bar("기대",target,lo,hi,"");bar("실제",obs,lo,hi,"actual");
+ put("err",obs.lo==null?"계산 불가 · "+obs.reason:"작은 끝 / 큰 끝 오차　"+diff(obs,target)+" mm");
+ const pc=view.point_check?.states[stage];
+ put("point",pc?"독립 검산 · 기준과 거리의 합 "+num(pc.point)+" / 기대 정렬 위치 "+num(pc.expected)+" / 크기 오차 "+num(pc.size_error):"");
+ put("hash","원문 "+patch.before+"\n보완 "+patch.after+"\n집계 "+d.pin);
+ by("table").replaceChildren();d.order.forEach((k,i)=>{const v=view.states[k];tr("table",[labels[i],num(v.base),num(v.offset),v.align||"—",num(v.size),interval(t[k]),interval(v),diff(v,t[k]),v.ok?"통과":v.lo==null?"계산 불가":"실패"],(k===stage?"current ":"")+(v.ok?"ok":"miss"))})
+}
+function show(key){by("case").value=key;picked=items[key].patch.insertions.length?1:0;draw()}
+function fill(key){
+ list=keys.filter(k=>filters[+by("filter").value][1](items[k]));
+ by("case").replaceChildren();list.forEach(k=>option("case",k,title(k)));show(list.includes(key)?key:list[0]);
+}
+by("filter").onchange=()=>fill();by("case").onchange=()=>show(by("case").value);by("edit").onchange=draw;
+by("other").onclick=()=>{const r=items[by("case").value].original;by("filter").value="0";
+ fill(keys.find(k=>{const t=items[k].original;return r.family===t.family&&r.arm===t.arm&&r.seed===t.seed&&r.intent!==t.intent}))};
+for(const [id,n] of [["prev",-1],["next",1]])by(id).onclick=()=>show(list[(list.indexOf(by("case").value)+n+list.length)%list.length]);
+by("filter").value="0";by("edit").value="start";fill(keys.find(k=>items[k].original.arm==="C"&&items[k].original.family===5&&items[k].source==="new"));
+</script></html>
