@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@HASH@@'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>NeuroBuild · 내부 면과 편집 의도 | 기초 연구 13 W2</title>
+<style>
+:root{--ink:#152942;--sub:#53657a;--line:#d7e0e9;--blue:#254ccd;--teal:#047562;--red:#b03620;--paper:white;--mist:#f2f5f9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--mist);color:var(--ink);font:15px/1.55 "Segoe UI","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+header{background:#112942;color:white;border-bottom:1px solid #2f4259}
+.wrap{max-width:1456px;margin:auto;padding:0 3%}
+header .wrap,.line,.tools,.pill,.option,.legend{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header .wrap,.line{justify-content:space-between}
+header .wrap{min-height:52px;padding-block:9px;font-size:13px;color:#c9d9eb}
+header strong{font-size:17px;letter-spacing:-.6px;color:white;margin-right:5px}
+.brand{display:flex;align-items:center;gap:10px}
+#source,.tag{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:4px 9px;border-radius:6px;background:#dcf5ee;color:#00594e}
+#source.warn{color:#7b3009;background:#ffe6bc}
+h1,h2,h3,p,pre,dl,dt,dd,figure{margin:0}
+h1{font-size:clamp(23px,2.3vw,30px);letter-spacing:-1.3px;line-height:1.32}
+h2{font-size:18px;letter-spacing:-.6px}h3{font-size:14px}
+small,.sub,footer,.legend,dt{color:var(--sub);font-size:13px}
+button,select{color:inherit;font:inherit;font-size:14px;background:white;border:1px solid #c9d3de;border-radius:8px;padding:7px 11px;min-height:36px;cursor:pointer;max-width:100%}
+button:hover,select:hover{background:#f0f5ff;border-color:#879fd8}
+button:focus-visible,summary:focus-visible,select:focus-visible,.scroll:focus-visible{outline:3px solid #f7ab4c;outline-offset:2px}
+button[aria-pressed=true]{background:#ebf0ff;color:#1b40b6;border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+button:disabled{cursor:default;opacity:.5}
+.intro{margin:21px 0 14px;align-items:flex-end}
+.intro p{margin-top:5px}
+.metric{text-align:right;display:flex;align-items:center;gap:12px}
+.metric strong{color:var(--blue);font-size:26px;letter-spacing:-1px}
+.grid,.compare,.dims,.arms{display:grid;gap:12px}
+.arms{grid-template-columns:repeat(4,1fr)}
+.arms button{text-align:left;display:block;min-width:0;padding:12px 15px;border-radius:11px}
+.arms b{font-size:16px}.arms strong{font-size:20px;letter-spacing:-.5px}
+.arms small{display:block;margin-top:5px}
+.arms i{display:block;height:5px;background:#dbe3ed;border-radius:4px;margin-top:8px;overflow:hidden}
+.arms em{display:block;height:100%;background:#627a9b}
+.arms [aria-pressed=true] em{background:var(--blue)}
+.panel{min-width:0;background:white;border:1px solid var(--line);border-radius:13px;padding:18px 20px}
+.top{margin-top:14px;padding:14px 20px}
+.grid{grid-template-columns:minmax(0,1.98fr) minmax(340px,1fr);align-items:start;margin:12px 0}
+.tools{gap:15px}
+label{font-size:13px;font-weight:600;color:var(--sub)}
+select{margin-left:5px;font-weight:600;color:var(--ink);padding-right:10px}
+#family{max-width:74vw}
+#note{font-size:13px;color:#495d73;margin-top:8px}
+#note.alert{color:#97451b}
+.compare{grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
+.compare button{text-align:left;padding:11px 13px;line-height:1.55;font-size:14px}
+.compare b{display:block;font-size:12px;margin-bottom:5px;color:var(--sub)}
+.compare [aria-pressed=true] b{color:var(--blue)}
+#scene{margin-top:5px}
+#stage{padding:6px 8px}
+.dims{grid-template-columns:repeat(5,1fr);gap:7px;margin-top:13px}
+.dims div{border-radius:8px;padding:8px 10px;background:#f1f4f8}
+.dims b{display:block;font-size:16px}.dims .changed{background:#fff0d6;color:#854508}
+.dims .changed small{color:#854508}
+.scroll{max-width:100%;overflow:auto}
+figure{margin:14px 0 10px}
+figure .scroll{background:#fcfdff;border:1px solid #e1e8f0;border-radius:10px}
+svg#plot{min-width:635px;width:100%;height:auto;display:block}
+.legend{gap:14px;margin:10px 0}
+.legend span:before{content:'';display:inline-block;vertical-align:middle;margin-right:6px}
+.legend .joint:before{height:14px;border-left:3px solid #122842}
+.legend .edge:before{width:17px;height:8px;border-inline:2px solid #5c6e82;background:#dae2ea}
+.legend .target:before{height:10px;border-left:3px dashed #007669}
+.legend .pin:before{width:8px;height:8px;background:var(--blue);transform:rotate(45deg)}
+#faces{font-size:13px;padding:10px 0;border-top:1px solid var(--line)}
+#faces b{display:inline-block;color:var(--sub);min-width:65px}
+#gap{color:#153964;font-size:14px;font-weight:600;margin:4px 0}
+#choice{margin-top:12px}
+#choice button{flex:1;padding:6px;font-weight:700}
+details{margin-top:11px}
+summary{cursor:pointer;font-size:14px;color:#2547ac;font-weight:600}
+#feedback{padding:12px;border-radius:8px;margin-top:12px;background:#eff3f7}
+#feedback.good,.tag.good{background:#e0f5ee;color:#005e52}
+#feedback.bad,.tag.bad{background:#fff0e9;color:var(--red)}
+.tag.none{background:#ecf0f4;color:var(--sub)}
+#feedback p{font-size:13px;margin-top:3px}
+#info{padding-top:12px;margin-top:12px;border-top:1px solid var(--line)}
+#info span{display:block;margin:3px 0}
+#formula,pre{font:13px/1.55 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all;border-radius:8px;padding:11px 13px}
+#formula{background:#edf2fa;color:#203d71;margin:7px 0 9px}
+pre{background:#142943;color:#eef5ff;margin:7px 0;max-height:270px;overflow:auto}
+aside h3{margin-top:15px}
+dl{display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:0;border-bottom:1px solid var(--line);margin-top:12px;font-size:14px}
+dt,dd{padding:6px 3px;border-top:1px solid var(--line);text-align:right}dt{text-align:left}dd.bad{color:var(--red);font-weight:700}
+#why,#diagnosis{font-size:13px;margin-top:6px}
+#why{color:var(--red)}
+#jumpFirst{margin-top:9px}
+table{border-collapse:separate;border-spacing:0 5px;font-size:13px;text-align:right;width:100%;white-space:nowrap}
+th,td{padding:5px 10px}th{color:#526375;font-weight:600}th:first-child,td:first-child{text-align:left}
+tr.current td{background:#edf2ff}
+td button{padding:6px 10px;width:100%;font-size:13px;min-height:31px}
+td button.good{background:#e0f4ef;border-color:#c9eae1;color:#045d4e}
+td button.bad{background:#fce9e1;border-color:#ffdccb;color:#9f3218}
+td button.none{color:var(--sub)}
+td:first-child button{background:none;border:none;text-align:left;font-weight:600}
+td:first-child button:hover{background:#e8eef6}
+td button:hover{filter:brightness(.95)}
+footer{padding:18px 0 30px}
+[hidden]{display:none!important}
+@media(max-width:1100px){.grid{grid-template-columns:1fr}.tools{gap:9px}.arms{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:680px){.wrap{padding-inline:12px}.panel{padding:14px}.arms{gap:6px}.arms button{padding:9px}.arms b,.arms small{font-size:12px}.arms strong{font-size:17px}.compare{grid-template-columns:1fr}.dims{grid-template-columns:repeat(3,1fr)}.tools{gap:8px}.intro{margin-top:13px}.metric strong{font-size:22px}#stage{max-width:65vw}.grid{gap:10px}.legend{gap:9px}.line{gap:8px}.brand{gap:6px;font-size:12px}td,th{padding:4px}select{margin:0}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 8 13 2l11 6-11 6zM2 14l11 6 11-6M2 19l11 6 11-6" fill="none" stroke="#8df2d7" stroke-width="2"/></svg><strong>NeuroBuild</strong> 기초 연구 13　/　Windows W2</div><span id="source"></span></div></header>
+<main class="wrap">
+<div class="line intro">
+<div><h1>내부 면을 선택하면 편집 의도가 유지될까?</h1><p class="sub">12개 설계 × 2개 의도 × 3개 시드 × 4개 실험군　·　단일 축 위치 비교</p></div>
+<div class="metric"><span id="metricLabel" class="sub"></span><strong id="delta"></strong></div>
+</div>
+<nav id="arms" class="arms" aria-label="실험군별 전체 집계와 선택"></nav>
+<section class="panel top" aria-label="사례 선택">
+<div class="line">
+<div class="tools">
+<label>설계 <select id="family"></select></label>
+<label>시드 <select id="seed"><option>101</option><option>202</option><option>303</option></select></label>
+<label>채점 <select id="mode"><option value="official">원응답</option><option value="expanded">보조 · 공통 D 목록</option><option value="quoted">보조 · 따옴표 보완</option></select></label>
+</div>
+<div class="option"><button id="gain">D 회복 사례 →</button><button id="loss">D 손실 사례 →</button></div>
+</div><p id="note"></p>
+</section>
+<div class="grid">
+<section class="panel" aria-label="설계와 단면 비교">
+<div class="line"><h2 id="name"></h2><span class="sub" id="axis"></span></div>
+<p class="sub" id="scene"></p>
+<div id="intents" class="compare"></div>
+<figure>
+<div class="line"><label>측정 상태 <select id="stage"></select></label>
+<div class="option"><button id="start">최초</button><button id="distinct">의도 구별</button><button id="home">복귀</button></div></div>
+<div id="dims" class="dims"></div>
+<div class="legend"><span class="edge">외곽점</span><span class="joint">내부 면</span><span class="target">기대 양 끝</span><span class="pin">선택한 점</span></div>
+<div class="scroll" tabindex="0"><svg id="plot" viewBox="0 0 810 338" role="img"></svg></div>
+<figcaption id="gap"></figcaption></figure>
+<div id="faces"></div>
+</section>
+<aside class="panel">
+<div class="line"><h2 id="picked"></h2><span class="tag" id="pair"></span></div>
+<div class="option" id="choice"></div>
+<div id="feedback" aria-live="polite"><strong id="status"></strong><p id="summary"></p></div>
+<dl id="values"></dl>
+<div id="info"><h3>요청에서 지정한 관계</h3><span id="want"></span>
+<h3>모델이 선택한 관계</h3><span id="relation"></span><div id="formula"></div>
+<p id="diagnosis"></p><p id="why"></p><button id="jumpFirst">첫 실패 상태로 이동</button></div>
+<h3 id="rawLabel">모델 원응답</h3>
+<pre id="raw"></pre>
+<details id="correction"><summary>보조 진단에 사용한 보완문</summary><pre id="quoted"></pre></details>
+<p class="sub" id="usage"></p>
+</aside>
+</div>
+<section class="panel" aria-label="상태별 측정표">
+<div class="line"><h2>17개 상태의 양 끝 오차</h2><span class="sub">제출 − 기대 (mm)　·　셀을 선택하면 해당 단면과 응답을 표시합니다.</span></div>
+<div class="scroll" tabindex="0">
+<table><thead><tr><th>측정 상태</th><th>기대 구간 (mm)</th><th>A군</th><th>B군</th><th>C군</th><th>D군</th></tr></thead><tbody id="states"></tbody></table></div>
+</section>
+<footer>양 끝의 절대오차가 각각 10⁻⁹ mm 이하여야 해당 상태를 통과합니다. 한 의도는 17개 상태 모두, 한 쌍은 같은 설계·시드의 두 의도 모두 통과해야 합니다. 단면은 한 축에 투영한 구간입니다. 실제 CAD 조립, 충돌, 구조 안전은 평가하지 않았습니다.</footer>
+</main>
+<script id="payload" type="application/json">@@DATA@@</script>
+<script>@@JS@@</script>
+</body></html>
